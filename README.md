@@ -63,11 +63,18 @@ pnpm db:seed                  # estados del pedido, departamentos, ciudades y en
 # El primer administrador (no hay registro público). La clave va por entorno, no por argumentos.
 ADMIN_CORREO=tu@correo.com ADMIN_CONTRASENA=una-clave-larga pnpm admin:crear
 
-pnpm demo:cargar              # opcional: 8 relojes de ejemplo con fotos y los enlaces de contacto
+pnpm stock:cargar             # el stock real: 12 relojes con sus fotos (ver abajo)
+pnpm demo:cargar              # alternativa para desarrollo: 8 relojes de ejemplo y los enlaces de contacto
 
 pnpm dev:api                  # API en http://localhost:3001/api/salud
 pnpm dev                      # sitio en http://localhost:3000 y panel en /admin
 ```
+
+### El stock real
+
+`pnpm stock:cargar` publica los relojes que el cliente mandó por WhatsApp: nombre y precio de cada publicación y sus fotos originales (`docs/stock`, más un recorte en `apps/api/stock` de la que llegó como captura de pantalla). Los datos están en `apps/api/src/database/stock/relojes-stock.ts`. Se puede repetir sin duplicar: lo que ya está se omite. No lo mezcles con `demo:cargar`: la demostración es para ver el sitio con datos de ejemplo.
+
+Lo que el cliente no dijo no se inventó y queda con un valor por defecto, definido arriba en ese mismo archivo: cantidad 1 por reloj y garantía "Por confirmar con el vendedor". Se corrigen desde el panel o ahí antes de cargar.
 
 El front solo necesita `API_URL` si el API no está en `http://localhost:3001` (ver `apps/web/.env.example`).
 

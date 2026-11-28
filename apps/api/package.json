@@ -32,7 +32,9 @@
     "preseed": "pnpm --filter @omshato/contratos build",
     "preadmin:crear": "pnpm --filter @omshato/contratos build",
     "demo:cargar": "node --env-file-if-exists=.env dist/database/demo/cargar-demo.js",
-    "predemo:cargar": "nest build"
+    "predemo:cargar": "nest build",
+    "stock:cargar": "node --env-file-if-exists=.env dist/database/stock/cargar-stock.js",
+    "prestock:cargar": "nest build"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.7",
