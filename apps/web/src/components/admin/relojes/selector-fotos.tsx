@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, ImagePlusIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, ImagePlusIcon, XIcon } from "lucide-react";
 import { MAXIMO_FOTOS } from "@omshato/contratos";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { subirFoto } from "@/lib/api/fotos";
+import { cn } from "@/lib/utils";
 import { urlFoto } from "@/lib/relojes/fotos";
 
 const TAMANO_MAXIMO_MB = 5;
@@ -29,12 +30,29 @@ export function SelectorFotos({ valor, alCambiar, error }: Props) {
   const [subiendo, setSubiendo] = useState(false);
   const [problemas, setProblemas] = useState<string[]>([]);
   const lugares = MAXIMO_FOTOS - valor.length;
+  // Arrastrar y soltar. El origen va en una referencia, no en el estado: la lógica no debe
+  // depender de que React ya haya vuelto a dibujar. El estado solo sirve para el aspecto.
+  const origen = useRef<number | null>(null);
+  const [llevada, setLlevada] = useState<number | null>(null);
+  const [sobre, setSobre] = useState<number | null>(null);
 
   function mover(desde: number, hasta: number) {
     const copia = [...valor];
     const [movida] = copia.splice(desde, 1);
     copia.splice(hasta, 0, movida);
     alCambiar(copia);
+  }
+
+  function soltar(destino: number) {
+    const desde = origen.current;
+    if (desde !== null && desde !== destino) mover(desde, destino);
+    terminarArrastre();
+  }
+
+  function terminarArrastre() {
+    origen.current = null;
+    setLlevada(null);
+    setSobre(null);
   }
 
   async function subir(archivos: File[]) {
@@ -75,8 +93,36 @@ export function SelectorFotos({ valor, alCambiar, error }: Props) {
           {valor.map((archivo, i) => (
             <li
               key={archivo}
-              className="flex flex-wrap items-center gap-4 border border-linea bg-superficie p-3"
+              draggable
+              onDragStart={(evento) => {
+                origen.current = i;
+                setLlevada(i);
+                evento.dataTransfer.effectAllowed = "move";
+                // Firefox no empieza el arrastre si no se guarda algo en el transporte.
+                evento.dataTransfer.setData("text/plain", String(i));
+              }}
+              onDragOver={(evento) => {
+                // Solo se aceptan fotos de esta lista: un archivo arrastrado desde fuera no cuenta.
+                if (origen.current === null) return;
+                evento.preventDefault();
+                evento.dataTransfer.dropEffect = "move";
+                if (sobre !== i) setSobre(i);
+              }}
+              onDrop={(evento) => {
+                evento.preventDefault();
+                soltar(i);
+              }}
+              onDragEnd={terminarArrastre}
+              className={cn(
+                "flex flex-wrap items-center gap-4 border border-linea bg-superficie p-3",
+                llevada === i && "opacity-40",
+                sobre === i && llevada !== null && llevada !== i && "border-tinta",
+              )}
             >
+              <GripVerticalIcon
+                className="size-4 shrink-0 cursor-grab text-tinta-3"
+                aria-hidden="true"
+              />
               <div className="relative aspect-[4/5] w-12 shrink-0 overflow-hidden border border-linea bg-carbon-2">
                 <Image src={urlFoto(archivo)} alt="" fill sizes="48px" className="object-cover" />
               </div>
@@ -149,6 +195,7 @@ export function SelectorFotos({ valor, alCambiar, error }: Props) {
         </Button>
         <p className="text-body-sm text-tinta-3">
           JPG, PNG, WebP o AVIF, de hasta {TAMANO_MAXIMO_MB} MB. Puedes agregar {lugares} más.
+          Arrastra las fotos para ordenarlas; la primera es la principal.
         </p>
       </div>
 

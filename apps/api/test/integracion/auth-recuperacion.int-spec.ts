@@ -16,9 +16,9 @@ const NUEVA = "clave-nueva-de-prueba-987";
 let contexto: ContextoIntegracion;
 let contador = 0;
 // El correo no sale de verdad: se guardan los que se piden.
-const enviar = vi.fn((_: { para: string | string[]; asunto: string; texto: string }) =>
-  Promise.resolve(true),
-);
+const enviar = vi.fn<
+  (correo: { para: string | string[]; asunto: string; texto: string }) => Promise<boolean>
+>(() => Promise.resolve(true));
 
 beforeAll(async () => {
   contexto = await crearAppConBaseDeDatos((constructor) =>
@@ -216,6 +216,6 @@ describe("restablecer la contraseña", () => {
       restablecer(codigo, `${NUEVA}-2`),
     ]);
 
-    expect([a.status, b.status].sort()).toEqual([204, 400]);
+    expect([a.status, b.status].toSorted((x, y) => x - y)).toEqual([204, 400]);
   });
 });

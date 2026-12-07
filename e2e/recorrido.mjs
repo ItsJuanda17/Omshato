@@ -481,6 +481,43 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
     )) === true,
   );
   await nav.captura("reloj-formulario");
+
+  // Ordenar las fotos arrastrando: se sube una segunda y se lleva al primer lugar.
+  const fuentes = () =>
+    ev(
+      `[...document.querySelectorAll('ol li[draggable="true"] img')].map((i) => i.getAttribute('src'))`,
+    );
+  const arrastrar = (desde, hasta) =>
+    ev(`(() => {
+      const filas = document.querySelectorAll('ol li[draggable="true"]');
+      const transporte = new DataTransfer();
+      const lanzar = (fila, tipo) =>
+        fila.dispatchEvent(new DragEvent(tipo, { bubbles: true, cancelable: true, dataTransfer: transporte }));
+      lanzar(filas[${desde}], 'dragstart');
+      lanzar(filas[${hasta}], 'dragover');
+      lanzar(filas[${hasta}], 'drop');
+      lanzar(filas[${desde}], 'dragend');
+    })()`);
+  await nav.subirArchivo("input[type=file]", foto);
+  await esperar(3000);
+  const antesDeArrastrar = await fuentes();
+  ok(
+    "se pueden subir varias fotos",
+    antesDeArrastrar.length === 2,
+    String(antesDeArrastrar.length),
+  );
+  await arrastrar(1, 0);
+  await esperar(500);
+  const despuesDeArrastrar = await fuentes();
+  ok(
+    "arrastrar la segunda foto sobre la primera cambia el orden",
+    despuesDeArrastrar[0] === antesDeArrastrar[1] && despuesDeArrastrar[1] === antesDeArrastrar[0],
+    `${antesDeArrastrar} → ${despuesDeArrastrar}`,
+  );
+  await ev(`document.querySelector('button[aria-label="Quitar la foto 2"]').click()`);
+  await esperar(500);
+  ok("quitar una foto deja solo la otra", (await fuentes()).length === 1);
+
   await clic("Agregar reloj", "button[type=submit]");
   await esperar(3000);
   ok("vuelve a la lista", (await ruta()) === "/admin/relojes", await ruta());
