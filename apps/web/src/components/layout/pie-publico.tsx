@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { MessageCircleIcon } from "lucide-react";
 
+import { InstagramIcon, TikTokIcon, WhatsAppIcon } from "@/components/brand/iconos-redes";
 import { Logo } from "@/components/brand/logo";
 import { SeparadorBisel } from "@/components/brand/separador-bisel";
 import { enlaceWhatsApp } from "@/lib/contacto/enlaces";
@@ -33,7 +33,7 @@ export async function PiePublico() {
           </Link>
         </nav>
 
-        <ul className="flex flex-col items-center md:items-center">
+        <ul aria-label="Contacto" className="mx-auto flex w-fit flex-col items-start">
           {whatsapp && (
             <li>
               <a
@@ -42,7 +42,7 @@ export async function PiePublico() {
                 rel="noopener noreferrer"
                 className={enlaceClase}
               >
-                <MessageCircleIcon className="size-4" aria-hidden="true" />
+                <WhatsAppIcon className="size-5" />
                 <span className="dato">{whatsapp.visible}</span>
                 <span className="sr-only">(WhatsApp, se abre en una pestaña nueva)</span>
               </a>
@@ -56,9 +56,9 @@ export async function PiePublico() {
                 rel="noopener noreferrer"
                 className={enlaceClase}
               >
-                Instagram{" "}
+                <InstagramIcon className="size-5" />
                 <span className="dato tracking-normal normal-case">@{instagram.usuario}</span>
-                <span className="sr-only">(se abre en una pestaña nueva)</span>
+                <span className="sr-only">(Instagram, se abre en una pestaña nueva)</span>
               </a>
             </li>
           )}
@@ -70,8 +70,9 @@ export async function PiePublico() {
                 rel="noopener noreferrer"
                 className={enlaceClase}
               >
-                TikTok <span className="dato tracking-normal normal-case">@{tiktok.usuario}</span>
-                <span className="sr-only">(se abre en una pestaña nueva)</span>
+                <TikTokIcon className="size-5" />
+                <span className="dato tracking-normal normal-case">@{tiktok.usuario}</span>
+                <span className="sr-only">(TikTok, se abre en una pestaña nueva)</span>
               </a>
             </li>
           )}
