@@ -92,8 +92,17 @@ export function ConfirmacionPedido({ whatsapp }: { whatsapp: ContactoPublico["wh
             </div>
             <div>
               <dt className="sr-only">Dirección</dt>
-              <dd className="text-tinta-2">{pedido.direccion}</dd>
+              <dd className="text-tinta-2">
+                {pedido.direccion}
+                {pedido.barrio && `, ${pedido.barrio}`}
+              </dd>
             </div>
+            {pedido.informacionAdicional && (
+              <div>
+                <dt className="sr-only">Información adicional</dt>
+                <dd className="text-tinta-2">{pedido.informacionAdicional}</dd>
+              </div>
+            )}
           </dl>
         </section>
       </div>

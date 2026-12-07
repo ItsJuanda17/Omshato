@@ -120,6 +120,23 @@ export async function abrirNavegador({ base, carpetaCapturas, puertoDepuracion =
     return { raw: crudo, includes: (fragmento) => crudo.includes(fragmento.toLowerCase()) };
   };
 
+  /** Foco, seleccionar todo, borrar y teclear: lo que hace una persona, para que React lo registre. */
+  const escribirConTeclado = async (selector, valor) => {
+    await ev(
+      `(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.focus(); e.select(); })()`,
+    );
+    for (const type of ["keyDown", "keyUp"]) {
+      await cmd("Input.dispatchKeyEvent", {
+        type,
+        key: "Backspace",
+        code: "Backspace",
+        windowsVirtualKeyCode: 8,
+      });
+    }
+    await cmd("Input.insertText", { text: valor });
+    await esperar(400);
+  };
+
   return {
     cmd,
     ev,
@@ -139,6 +156,9 @@ export async function abrirNavegador({ base, carpetaCapturas, puertoDepuracion =
         return true;
       })()`),
 
+    /** Teclea con teclado real (foco incluido), de modo que al salir del campo se valide. */
+    teclear: escribirConTeclado,
+
     /** Escribe en un campo como lo haría una persona, para que React y RHF lo registren. */
     escribir: (selector, valor) =>
       ev(`(() => {
@@ -149,6 +169,45 @@ export async function abrirNavegador({ base, carpetaCapturas, puertoDepuracion =
         el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
         el.dispatchEvent(new Event('blur', { bubbles: true }));
       })()`),
+
+    /**
+     * Escribe en un campo con búsqueda como lo haría una persona (teclado real) y elige la
+     * opción de la lista cuya etiqueta es `etiqueta`. Devuelve si la encontró.
+     */
+    async seleccionar(selector, busqueda, etiqueta = busqueda) {
+      await escribirConTeclado(selector, busqueda);
+      const encontrada = await ev(`(() => {
+        const o = [...document.querySelectorAll('[role=option]')]
+          .find((o) => o.textContent.trim() === ${JSON.stringify(etiqueta)});
+        if (!o) return false;
+        o.click();
+        return true;
+      })()`);
+      await esperar(300);
+      return encontrada;
+    },
+
+    /** Escribe con teclado real, sin elegir nada, y devuelve las opciones que quedan en la lista. */
+    async buscar(selector, busqueda) {
+      await escribirConTeclado(selector, busqueda);
+      return ev(`[...document.querySelectorAll('[role=option]')].map((o) => o.textContent.trim())`);
+    },
+
+    /** Pulsa una tecla en el elemento con el foco (por ejemplo Tab para salir de un campo). */
+    async tecla(key, code, codigoVirtual) {
+      await cmd("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key,
+        code,
+        windowsVirtualKeyCode: codigoVirtual,
+      });
+      await cmd("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        key,
+        code,
+        windowsVirtualKeyCode: codigoVirtual,
+      });
+    },
 
     /** Elige un archivo en un `<input type=file>`. */
     async subirArchivo(selector, rutaArchivo) {

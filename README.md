@@ -108,7 +108,7 @@ El administrador fija un porcentaje (de 1 a 90, entero) en **Descuentos** del pa
 
 ## Prueba de navegador
 
-`pnpm test:navegador` recorre el sitio y el panel como lo haría una persona: catálogo, pedido, inicio de sesión, bloqueo por intentos, pedidos, relojes con foto real, enlaces y cambio de contraseña. Necesita PostgreSQL arriba (`pnpm db:up`) y Chrome (o Edge; si está en otra ruta, define `CHROME_PATH`), con Node 22 o superior.
+`pnpm test:navegador` recorre el sitio y el panel como lo haría una persona: catálogo, pedido, inicio de sesión, bloqueo por intentos, pedidos, relojes con foto real, enlaces, descuentos y cambio de contraseña. Necesita PostgreSQL arriba (`pnpm db:up`) y Chrome (o Edge; si está en otra ruta, define `CHROME_PATH`), con Node 22 o superior.
 
 Crea su propia base `omshato_e2e` en cada corrida, así que no toca la de desarrollo, y levanta el API y el sitio en modo producción en los puertos 3101 y 3100 (deben estar libres; compila el sitio en `apps/web/.next`, así que detén `pnpm dev` antes). Con `E2E_CAPTURAS=<carpeta>` guarda capturas de pantalla. Tarda unos dos minutos, casi todo en compilar.
 

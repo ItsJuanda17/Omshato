@@ -67,7 +67,8 @@ export default async function PaginaPedido({ params }: Props) {
             </h1>
             <p className="text-body-lg text-tinta-2">
               No necesitas crear una cuenta. Déjanos tus datos y nos comunicamos contigo para
-              coordinar el pago y la entrega. Todos los campos son obligatorios.
+              coordinar el pago y la entrega. Todos los campos son obligatorios, menos la
+              información adicional.
             </p>
           </header>
           <FormularioPedido idReloj={reloj.id} departamentos={departamentos} ciudades={ciudades} />

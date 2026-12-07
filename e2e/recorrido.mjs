@@ -48,7 +48,11 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   ok("ficha inexistente da 404", (await estadoPublico("/relojes/no-existe")) === 404);
 
   // ---------- Pedido ----------
-  async function hacerPedido(slug, idDepartamento, idCiudad, telefono, nombre) {
+  // Departamento y ciudad son campos con búsqueda: se escribe parte del nombre y se elige de la lista.
+  const MEDELLIN = { departamento: ["antio", "Antioquia"], ciudad: ["medel", "Medellín"] };
+  const BOGOTA = { departamento: ["bogota", "Bogotá, D.C."], ciudad: ["bogota", "Bogotá, D.C."] };
+
+  async function hacerPedido(slug, lugar, telefono, nombre) {
     await ir(`/pedido/${slug}`, 2500);
     await ev(`document.querySelector('button[type=submit]').click()`);
     await esperar(500);
@@ -57,9 +61,10 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
     await escribir("#nombre", nombre);
     await escribir("#telefono", telefono);
     await escribir("#direccion", "Calle 10 # 5-20");
-    await escribir("#departamento", idDepartamento);
-    await esperar(300);
-    await escribir("#ciudad", idCiudad);
+    await escribir("#barrio", "Laureles");
+    await escribir("#informacion-adicional", "Casa, piso 03, de color blanco");
+    await nav.seleccionar("#departamento", ...lugar.departamento);
+    await nav.seleccionar("#ciudad", ...lugar.ciudad);
     await ev(`document.querySelector('[role=checkbox]').click()`);
     await esperar(300);
     await ev(`document.querySelector('button[type=submit]').click()`);
@@ -68,10 +73,91 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
     return { ruta: await ruta(), numero: crudo.match(/oms-\d+/)?.[0], texto: crudo };
   }
 
+  // Validación y sanitización de los campos, y búsqueda en departamento y ciudad
+  await ir("/pedido/tissot-prx-powermatic-80", 2500);
+  ok(
+    "la ciudad espera a que se elija el departamento",
+    await ev(`document.querySelector('#ciudad').disabled`),
+  );
+  let lista = await nav.buscar("#departamento", "antio");
+  ok(
+    "escribir filtra los departamentos",
+    lista.length === 1 && lista[0] === "Antioquia",
+    lista.join(","),
+  );
+  ok(
+    "la búsqueda ignora tildes y mayúsculas",
+    (await nav.buscar("#departamento", "BOGOTA")).includes("Bogotá, D.C."),
+  );
+  await nav.buscar("#departamento", "zzzz");
+  ok(
+    "sin coincidencias lo dice",
+    (await texto()).includes("No hay ningún departamento con ese nombre"),
+  );
+  await nav.tecla("Tab", "Tab", 9);
+  await esperar(500);
+  ok(
+    "un texto que no es de la lista no queda escrito",
+    (await ev(`document.querySelector('#departamento').value`)) === "",
+  );
+  ok(
+    "y pide elegir uno de la lista",
+    (await texto()).includes("Elige un departamento de la lista"),
+  );
+  await nav.seleccionar("#departamento", "antio", "Antioquia");
+  ok(
+    "al elegir el departamento se habilita la ciudad",
+    !(await ev(`document.querySelector('#ciudad').disabled`)),
+  );
+  lista = await nav.buscar("#ciudad", "medellin");
+  ok("la ciudad se filtra sin importar la tilde", lista.includes("Medellín"), lista.join(","));
+  await nav.seleccionar("#ciudad", "medel", "Medellín");
+  await nav.seleccionar("#departamento", "valle", "Valle del Cauca");
+  ok(
+    "cambiar de departamento borra la ciudad",
+    (await ev(`document.querySelector('#ciudad').value`)) === "",
+  );
+
+  const rechazar = async (campo, valor, fragmento, nombreCaso) => {
+    await nav.teclear(campo, valor);
+    await ev(`document.querySelector(${JSON.stringify(campo)}).blur()`);
+    await esperar(500);
+    ok(nombreCaso, (await texto()).includes(fragmento));
+  };
+  await rechazar(
+    "#nombre",
+    "<script>alert(1)</script>",
+    "No uses los símbolos < ni >",
+    "rechaza un nombre con etiquetas",
+  );
+  await rechazar(
+    "#nombre",
+    "Ana 123",
+    "Escribe tu nombre con letras",
+    "rechaza un nombre con números",
+  );
+  await rechazar(
+    "#direccion",
+    "<img src=x onerror=alert(1)>",
+    "No uses los símbolos < ni >",
+    "rechaza una dirección con etiquetas",
+  );
+  await rechazar(
+    "#barrio",
+    "Laureles; DROP TABLE pedido",
+    "caracteres que no podemos aceptar",
+    "rechaza un barrio con símbolos raros",
+  );
+  await rechazar(
+    "#informacion-adicional",
+    "<b>hola</b>",
+    "No uses los símbolos < ni >",
+    "rechaza etiquetas en la información adicional",
+  );
+
   const p1 = await hacerPedido(
     "tissot-prx-powermatic-80",
-    "5",
-    "5001",
+    MEDELLIN,
     "300-123-4567",
     "Ana María Pérez",
   );
@@ -81,15 +167,14 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
     `${p1.ruta} ${p1.numero}`,
   );
   ok("la confirmación habla del proveedor", p1.texto.includes("proveedor"));
+  ok(
+    "la confirmación muestra dirección, barrio e información adicional",
+    p1.texto.includes("calle 10 # 5-20, laureles") &&
+      p1.texto.includes("casa, piso 03, de color blanco"),
+  );
   await nav.captura("confirmacion");
 
-  const p2 = await hacerPedido(
-    "seiko-5-sports-suit-style",
-    "11",
-    "11001",
-    "3109998877",
-    "Luis Gómez",
-  );
+  const p2 = await hacerPedido("seiko-5-sports-suit-style", BOGOTA, "3109998877", "Luis Gómez");
   ok(
     "pedido disponible → OMS-0002",
     p2.ruta === "/confirmacion" && p2.numero === "oms-0002",
@@ -138,6 +223,13 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   ok(
     "detalle del pedido 1",
     t.includes("OMS-0001") && t.includes("Por conseguir con proveedor") && t.includes("Medellín"),
+  );
+  ok(
+    "el detalle muestra dirección, barrio e información adicional por separado",
+    t.includes("Barrio") &&
+      t.includes("Laureles") &&
+      t.includes("Información adicional") &&
+      t.includes("Casa, piso 03, de color blanco"),
   );
   ok(
     "enlace de WhatsApp al comprador",
@@ -278,98 +370,6 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   await esperar(900);
   ok("rechaza un WhatsApp inválido", (await texto()).includes("número válido"));
 
-  // ---------- Panel: cambio de contraseña (CU-12) ----------
-  const iniciarOtraSesion = async () => {
-    const respuesta = await fetch(`${api}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cuentas.prueba),
-    });
-    return respuesta.headers
-      .getSetCookie()
-      .find((c) => c.startsWith("__Host-sid="))
-      ?.split(";")[0];
-  };
-  const yoConCookie = async (cookie) =>
-    (await fetch(`${api}/auth/yo`, { headers: { Cookie: cookie } })).status;
-  const llenarCambio = async (actual, nueva, confirmacion) => {
-    await escribir("#contrasena-actual", actual);
-    await escribir("#contrasena-nueva", nueva);
-    await escribir("#contrasena-confirmacion", confirmacion);
-    await clic("Cambiar contraseña", "button[type=submit]");
-    await esperar(1500);
-  };
-
-  const otroDispositivo = await iniciarOtraSesion();
-  ok(
-    "hay una segunda sesión abierta (otro dispositivo)",
-    Boolean(otroDispositivo) && (await yoConCookie(otroDispositivo)) === 200,
-  );
-
-  await ir("/admin/pedidos", 2000);
-  await clic("Mi cuenta", "a");
-  await esperar(2200);
-  ok("el menú lleva a Mi cuenta", (await ruta()) === "/admin/cuenta", await ruta());
-  ok("Mi cuenta muestra el correo", (await texto()).includes(cuentas.prueba.correo));
-  await nav.captura("cuenta");
-
-  await clic("Cambiar contraseña", "button[type=submit]");
-  await esperar(600);
-  ok(
-    "el envío vacío pide la contraseña actual",
-    (await texto()).includes("Escribe tu contraseña actual"),
-  );
-
-  await llenarCambio(cuentas.prueba.contrasena, "corta", "corta");
-  ok("rechaza una contraseña nueva corta", (await texto()).includes("al menos 10 caracteres"));
-  await llenarCambio(cuentas.prueba.contrasena, cuentas.nuevaContrasena, "otra-distinta-123");
-  ok("exige repetirla igual", (await texto()).includes("no coinciden"));
-  await llenarCambio(
-    cuentas.prueba.contrasena,
-    cuentas.prueba.contrasena,
-    cuentas.prueba.contrasena,
-  );
-  ok("rechaza una nueva igual a la actual", (await texto()).includes("distinta de la actual"));
-  await llenarCambio("no-es-la-actual-123", cuentas.nuevaContrasena, cuentas.nuevaContrasena);
-  ok("rechaza la contraseña actual equivocada", (await texto()).includes("actual no es correcta"));
-  ok("sigue en la misma pantalla", (await ruta()) === "/admin/cuenta");
-
-  const antes = (await nav.cookies()).find((c) => c.name === "omshato_sesion")?.value;
-  await llenarCambio(cuentas.prueba.contrasena, cuentas.nuevaContrasena, cuentas.nuevaContrasena);
-  ok("confirma el cambio", (await texto()).includes("Contraseña actualizada"));
-  ok("vacía el formulario", (await ev("document.querySelector('#contrasena-nueva').value")) === "");
-  const despues = (await nav.cookies()).find((c) => c.name === "omshato_sesion")?.value;
-  ok("guarda el token nuevo de la sesión", Boolean(despues) && despues !== antes);
-  await ir("/admin/pedidos", 2200);
-  ok(
-    "el panel sigue abierto con la sesión nueva",
-    (await ruta()) === "/admin/pedidos",
-    await ruta(),
-  );
-  ok("la sesión del otro dispositivo se cerró", (await yoConCookie(otroDispositivo)) === 401);
-
-  // ---------- Cierre de sesión y claves ----------
-  await clic("Cerrar sesión");
-  await esperar(2500);
-  ok("cerrar sesión lleva al login", (await ruta()) === "/admin/login", await ruta());
-  await ir("/admin/pedidos");
-  ok("tras salir, el panel pide iniciar sesión", (await ruta()) === "/admin/login");
-  ok(
-    "la cookie de sesión se borró",
-    !(await nav.cookies()).some((c) => c.name === "omshato_sesion"),
-  );
-
-  await entrar(cuentas.prueba.correo, cuentas.prueba.contrasena, 2000);
-  ok(
-    "la contraseña anterior ya no sirve",
-    (await ruta()) === "/admin/login" &&
-      (await texto()).includes("Correo o contraseña incorrectos"),
-  );
-  await entrar(cuentas.prueba.correo, cuentas.nuevaContrasena);
-  ok("la contraseña nueva sí entra", (await ruta()) === "/admin/pedidos", await ruta());
-  await clic("Cerrar sesión");
-  await esperar(2500);
-
   // ---------- Panel: descuentos ----------
   const campoDescuento = (nombre) => `input[aria-label="Porcentaje de descuento para ${nombre}"]`;
   const botonAplicar = (nombre) =>
@@ -482,6 +482,98 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
     "el pedido con descuento conserva el precio con que se pidió",
     (await texto()).includes("2.760.000"),
   );
+
+  // ---------- Panel: cambio de contraseña (CU-12) ----------
+  const iniciarOtraSesion = async () => {
+    const respuesta = await fetch(`${api}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuentas.prueba),
+    });
+    return respuesta.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("__Host-sid="))
+      ?.split(";")[0];
+  };
+  const yoConCookie = async (cookie) =>
+    (await fetch(`${api}/auth/yo`, { headers: { Cookie: cookie } })).status;
+  const llenarCambio = async (actual, nueva, confirmacion) => {
+    await escribir("#contrasena-actual", actual);
+    await escribir("#contrasena-nueva", nueva);
+    await escribir("#contrasena-confirmacion", confirmacion);
+    await clic("Cambiar contraseña", "button[type=submit]");
+    await esperar(1500);
+  };
+
+  const otroDispositivo = await iniciarOtraSesion();
+  ok(
+    "hay una segunda sesión abierta (otro dispositivo)",
+    Boolean(otroDispositivo) && (await yoConCookie(otroDispositivo)) === 200,
+  );
+
+  await ir("/admin/pedidos", 2000);
+  await clic("Mi cuenta", "a");
+  await esperar(2200);
+  ok("el menú lleva a Mi cuenta", (await ruta()) === "/admin/cuenta", await ruta());
+  ok("Mi cuenta muestra el correo", (await texto()).includes(cuentas.prueba.correo));
+  await nav.captura("cuenta");
+
+  await clic("Cambiar contraseña", "button[type=submit]");
+  await esperar(600);
+  ok(
+    "el envío vacío pide la contraseña actual",
+    (await texto()).includes("Escribe tu contraseña actual"),
+  );
+
+  await llenarCambio(cuentas.prueba.contrasena, "corta", "corta");
+  ok("rechaza una contraseña nueva corta", (await texto()).includes("al menos 10 caracteres"));
+  await llenarCambio(cuentas.prueba.contrasena, cuentas.nuevaContrasena, "otra-distinta-123");
+  ok("exige repetirla igual", (await texto()).includes("no coinciden"));
+  await llenarCambio(
+    cuentas.prueba.contrasena,
+    cuentas.prueba.contrasena,
+    cuentas.prueba.contrasena,
+  );
+  ok("rechaza una nueva igual a la actual", (await texto()).includes("distinta de la actual"));
+  await llenarCambio("no-es-la-actual-123", cuentas.nuevaContrasena, cuentas.nuevaContrasena);
+  ok("rechaza la contraseña actual equivocada", (await texto()).includes("actual no es correcta"));
+  ok("sigue en la misma pantalla", (await ruta()) === "/admin/cuenta");
+
+  const antes = (await nav.cookies()).find((c) => c.name === "omshato_sesion")?.value;
+  await llenarCambio(cuentas.prueba.contrasena, cuentas.nuevaContrasena, cuentas.nuevaContrasena);
+  ok("confirma el cambio", (await texto()).includes("Contraseña actualizada"));
+  ok("vacía el formulario", (await ev("document.querySelector('#contrasena-nueva').value")) === "");
+  const despues = (await nav.cookies()).find((c) => c.name === "omshato_sesion")?.value;
+  ok("guarda el token nuevo de la sesión", Boolean(despues) && despues !== antes);
+  await ir("/admin/pedidos", 2200);
+  ok(
+    "el panel sigue abierto con la sesión nueva",
+    (await ruta()) === "/admin/pedidos",
+    await ruta(),
+  );
+  ok("la sesión del otro dispositivo se cerró", (await yoConCookie(otroDispositivo)) === 401);
+
+  // ---------- Cierre de sesión y claves ----------
+  await clic("Cerrar sesión");
+  await esperar(2500);
+  ok("cerrar sesión lleva al login", (await ruta()) === "/admin/login", await ruta());
+  await ir("/admin/pedidos");
+  ok("tras salir, el panel pide iniciar sesión", (await ruta()) === "/admin/login");
+  ok(
+    "la cookie de sesión se borró",
+    !(await nav.cookies()).some((c) => c.name === "omshato_sesion"),
+  );
+
+  await entrar(cuentas.prueba.correo, cuentas.prueba.contrasena, 2000);
+  ok(
+    "la contraseña anterior ya no sirve",
+    (await ruta()) === "/admin/login" &&
+      (await texto()).includes("Correo o contraseña incorrectos"),
+  );
+  await entrar(cuentas.prueba.correo, cuentas.nuevaContrasena);
+  ok("la contraseña nueva sí entra", (await ruta()) === "/admin/pedidos", await ruta());
+  await clic("Cerrar sesión");
+  await esperar(2500);
 
   // ---------- Bloqueo por intentos (otra cuenta, para no bloquear la de pruebas) ----------
   let ultimo = "";
