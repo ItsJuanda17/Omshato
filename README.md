@@ -96,6 +96,16 @@ pnpm db:down           # apaga la base de datos
 
 `@omshato/contratos` se compila a `dist` y el front y el API lo importan de ahí. Los scripts que lo necesitan (`dev`, `build`, `test`, `typecheck`, `lint`…) lo recompilan antes, así que no hay que hacerlo a mano.
 
+## Descuentos
+
+El administrador fija un porcentaje (de 1 a 90, entero) en **Descuentos** del panel, con tres alcances: un reloj, una marca (también los relojes que se publiquen después) o todo el catálogo.
+
+- **El precio base no se toca.** El descuento se guarda aparte (tabla `descuento`) y el precio final se calcula al leer: `aplicarDescuento` y `resolverDescuento` en `packages/contratos`. Quitar el descuento devuelve el precio base.
+- **Gana el más específico**: reloj, luego marca, luego catálogo. No se suman; el de un reloj manda aunque sea menor que el general.
+- **Todo precio que viaja lleva `precioCop` (base), `precioFinalCop` y `descuento`** (porcentaje y alcance, o nulo). El sitio muestra el final, el base tachado y el porcentaje, y los filtros de precio usan el final.
+- **Un pedido guarda el precio con descuento de ese instante** (`precio_reloj`). Si el descuento cambia o se quita después, los pedidos ya hechos no se mueven.
+- El precio final se redondea al peso más cercano y nunca baja de un peso.
+
 ## Prueba de navegador
 
 `pnpm test:navegador` recorre el sitio y el panel como lo haría una persona: catálogo, pedido, inicio de sesión, bloqueo por intentos, pedidos, relojes con foto real, enlaces y cambio de contraseña. Necesita PostgreSQL arriba (`pnpm db:up`) y Chrome (o Edge; si está en otra ruta, define `CHROME_PATH`), con Node 22 o superior.

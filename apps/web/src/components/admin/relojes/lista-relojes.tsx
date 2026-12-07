@@ -11,7 +11,7 @@ import { CargandoPanel, ErrorPanel } from "@/components/admin/comun/cargando-pan
 import { Dialogo } from "@/components/admin/comun/dialogo";
 import { EstadoVacio } from "@/components/feedback/estados";
 import { InsigniaModo, etiquetasModo } from "@/components/relojes/insignia-modo";
-import { Precio } from "@/components/relojes/precio";
+import { PrecioReloj } from "@/components/relojes/precio-reloj";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -268,7 +268,7 @@ export function ListaRelojes() {
                   </div>
                 </div>
 
-                <Precio valor={reloj.precioCop} className="text-body-md text-tinta md:text-right" />
+                <PrecioReloj reloj={reloj} className="text-body-md text-tinta md:justify-end" />
 
                 <div className="flex flex-wrap gap-2 md:justify-end">
                   <Link

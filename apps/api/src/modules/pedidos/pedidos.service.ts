@@ -1,8 +1,14 @@
-import { estadoInicial, type NuevoPedido } from "@omshato/contratos";
+import {
+  aplicarDescuento,
+  estadoInicial,
+  type NuevoPedido,
+  resolverDescuento,
+} from "@omshato/contratos";
 import { ConflictException, Injectable, UnprocessableEntityException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
+import { DescuentosService } from "../catalogo/descuentos.service.js";
 import { Reloj } from "../catalogo/entities/reloj.entity.js";
 import { Ciudad } from "../ubicaciones/entities/ciudad.entity.js";
 import { HistorialEstado } from "./entities/historial-estado.entity.js";
@@ -15,12 +21,15 @@ const UNIQUE_VIOLATION = "23505";
 /** El pedido sin registro que hace el comprador (CU-04). */
 @Injectable()
 export class PedidosService {
-  constructor(@InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>) {}
+  constructor(
+    @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
+    private readonly descuentos: DescuentosService,
+  ) {}
 
   /**
    * Registra un pedido (REQ-PED-1). Un pedido lleva un solo reloj. El estado inicial depende
    * del modo del reloj (REQ-PED-9) y el pedido guarda el nombre y el precio vigentes
-   * (REQ-PED-10). Si la clave de idempotencia ya se usó, devuelve el pedido que ya se
+   * (REQ-PED-10), ya con el descuento de ese momento: si después cambia, el pedido no. Si la clave de idempotencia ya se usó, devuelve el pedido que ya se
    * registró en vez de crear otro (REQ-PED-12): `creado` dice cuál de los dos casos fue.
    */
   async crear(datos: NuevoPedido) {
@@ -62,6 +71,7 @@ export class PedidosService {
       });
     }
 
+    const descuento = resolverDescuento(await this.descuentos.vigentes(manager), reloj);
     const ahora = new Date();
     const [{ numero }]: { numero: number }[] = await manager.query(
       "SELECT nextval('numero_pedido_seq')::int AS numero",
@@ -75,7 +85,7 @@ export class PedidosService {
         idEstado,
         idCiudad: datos.idCiudad,
         nombreReloj: `${reloj.marca.nombre} ${reloj.nombre}`,
-        precioReloj: reloj.precioCop,
+        precioReloj: aplicarDescuento(reloj.precioCop, descuento?.porcentaje),
         modoReloj: reloj.modo,
         nombreComprador: datos.nombreComprador,
         telefonoComprador: datos.telefonoComprador,

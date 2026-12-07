@@ -80,8 +80,8 @@ export function filtrarRelojes(relojes: RelojResumen[], filtros: FiltrosCatalogo
   return relojes.filter((reloj) => {
     if (filtros.marca && slugificar(reloj.marca.nombre) !== filtros.marca) return false;
     if (filtros.modo && reloj.modo !== filtros.modo) return false;
-    if (filtros.precioMin !== null && reloj.precioCop < filtros.precioMin) return false;
-    if (filtros.precioMax !== null && reloj.precioCop > filtros.precioMax) return false;
+    if (filtros.precioMin !== null && reloj.precioFinalCop < filtros.precioMin) return false;
+    if (filtros.precioMax !== null && reloj.precioFinalCop > filtros.precioMax) return false;
     if (busqueda && !normalizar(`${reloj.marca.nombre} ${reloj.nombre}`).includes(busqueda)) {
       return false;
     }

@@ -370,6 +370,119 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   await clic("Cerrar sesión");
   await esperar(2500);
 
+  // ---------- Panel: descuentos ----------
+  const campoDescuento = (nombre) => `input[aria-label="Porcentaje de descuento para ${nombre}"]`;
+  const botonAplicar = (nombre) =>
+    `document.querySelector(${JSON.stringify(campoDescuento(nombre))}).closest('form').querySelector('button[type=submit]')`;
+  const aplicarDescuento = async (nombre, porcentaje) => {
+    await escribir(campoDescuento(nombre), String(porcentaje));
+    await esperar(250);
+    await ev(`${botonAplicar(nombre)}.click()`);
+    await esperar(1600);
+  };
+  const quitarDescuento = async (nombre) => {
+    await ev(
+      `document.querySelector('button[aria-label="Quitar el descuento de ${nombre}"]').click()`,
+    );
+    await esperar(1600);
+  };
+  /** Lo que el comprador ve en la ficha de un reloj. */
+  const verFicha = async (slug) => {
+    await ir(`/relojes/${slug}`, 2200);
+    return (await texto()).raw;
+  };
+
+  await ir("/admin/descuentos", 3000);
+  t = await texto();
+  ok(
+    "la pantalla de descuentos tiene las tres secciones",
+    t.includes("Todo el catálogo") && t.includes("Por marca") && t.includes("Por reloj"),
+  );
+  await nav.captura("descuentos");
+
+  await escribir(campoDescuento("Catálogo completo"), "150");
+  await esperar(300);
+  ok("rechaza un porcentaje mayor que 90", (await texto()).includes("máximo es 90"));
+  ok("no deja aplicarlo", (await ev(`${botonAplicar("Catálogo completo")}.disabled`)) === true);
+
+  // Catálogo completo: 10 %
+  await aplicarDescuento("Catálogo completo", 10);
+  let ficha = await verFicha("tissot-prx-powermatic-80");
+  ok(
+    "descuento del catálogo: la ficha muestra el precio con descuento, el anterior y el porcentaje",
+    ficha.includes("3.105.000") && ficha.includes("3.450.000") && ficha.includes("-10%"),
+  );
+  await nav.captura("ficha-con-descuento");
+  await ir("/", 2500);
+  t = await texto();
+  ok(
+    "el catálogo muestra el descuento en las tarjetas",
+    t.includes("-10%") && t.includes("7.155.000") && t.includes("7.950.000"),
+  );
+  await nav.captura("catalogo-con-descuento");
+
+  // Por marca: Tissot 20 %, manda sobre el del catálogo
+  await ir("/admin/descuentos", 3000);
+  await aplicarDescuento("Tissot", 20);
+  ficha = await verFicha("tissot-prx-powermatic-80");
+  ok(
+    "descuento de marca: reemplaza al del catálogo",
+    ficha.includes("2.760.000") && ficha.includes("-20%"),
+  );
+  ok("no se suman", !ficha.includes("-10%") && !ficha.includes("2.484.000"));
+  // El otro Tissot está oculto en el catálogo: se ve en la lista del panel.
+  await ir("/admin/relojes", 2500);
+  t = await texto();
+  ok("alcanza a toda la marca (también al reloj oculto)", t.includes("3.320.000"));
+
+  // Por reloj: Seiko 15 %, manda sobre el del catálogo y solo toca ese reloj
+  await ir("/admin/descuentos", 3000);
+  await aplicarDescuento("Seiko 5 Sports Suit Style", 15);
+  ficha = await verFicha("seiko-5-sports-suit-style");
+  ok(
+    "descuento de reloj: 15 % sobre 1.380.000",
+    ficha.includes("1.173.000") && ficha.includes("-15%"),
+  );
+  ok(
+    "otro reloj sigue con el del catálogo",
+    (await verFicha("orient-star-heritage-skeleton")).includes("3.501.000"),
+  );
+
+  // Pedido con descuento: guarda el precio con que se pidió
+  const p3 = await hacerPedido("tissot-prx-powermatic-80", MEDELLIN, "3001112233", "Camila Torres");
+  ok(
+    "pedido con descuento → OMS-0003",
+    p3.ruta === "/confirmacion" && p3.numero === "oms-0003",
+    `${p3.ruta} ${p3.numero}`,
+  );
+  ok(
+    "la confirmación muestra el precio con descuento",
+    p3.texto.includes("2.760.000") && !p3.texto.includes("3.450.000"),
+  );
+  await ir("/admin/pedidos/3", 2500);
+  ok("el panel muestra el precio con descuento del pedido", (await texto()).includes("2.760.000"));
+  await ir("/admin/pedidos/1", 2500);
+  ok(
+    "un pedido hecho antes de los descuentos conserva su precio",
+    (await texto()).includes("3.450.000"),
+  );
+
+  // Quitar los descuentos devuelve cada precio, pero el pedido ya hecho no se mueve
+  await ir("/admin/descuentos", 3000);
+  await quitarDescuento("Seiko 5 Sports Suit Style");
+  await quitarDescuento("Tissot");
+  await quitarDescuento("Catálogo completo");
+  ficha = await verFicha("tissot-prx-powermatic-80");
+  ok(
+    "sin descuentos vuelve el precio base, sin etiqueta",
+    ficha.includes("3.450.000") && !ficha.includes("2.760.000") && !ficha.includes("-20%"),
+  );
+  await ir("/admin/pedidos/3", 2500);
+  ok(
+    "el pedido con descuento conserva el precio con que se pidió",
+    (await texto()).includes("2.760.000"),
+  );
+
   // ---------- Bloqueo por intentos (otra cuenta, para no bloquear la de pruebas) ----------
   let ultimo = "";
   for (let intento = 1; intento <= 5; intento += 1) {

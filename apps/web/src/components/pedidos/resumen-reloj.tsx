@@ -2,7 +2,7 @@ import Image from "next/image";
 
 import { urlFoto } from "@/lib/relojes/fotos";
 import { InsigniaModo } from "@/components/relojes/insignia-modo";
-import { Precio } from "@/components/relojes/precio";
+import { PrecioReloj } from "@/components/relojes/precio-reloj";
 import type { Reloj } from "@/lib/api/tipos";
 import { parsearEspecificaciones } from "@/lib/relojes/especificaciones";
 
@@ -44,7 +44,7 @@ export function ResumenReloj({ reloj }: { reloj: Reloj }) {
       </div>
       <div className="space-y-2 border-t border-linea p-5 md:p-6">
         <p className="etiqueta">Valor</p>
-        <Precio valor={reloj.precioCop} className="block text-headline-lg text-tinta" />
+        <PrecioReloj reloj={reloj} className="text-headline-lg text-tinta" />
         {reloj.modo === "BAJO_PEDIDO" && (
           <p className="pt-2 text-body-sm text-tinta-2">
             Se consigue con un proveedor tras tu pedido.

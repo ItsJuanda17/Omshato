@@ -228,6 +228,8 @@ describe("lo que ve el comprador (REQ-CAT-1, REQ-DET-6)", () => {
       marca: reloj.marca,
       nombre: "Tarjeta",
       precioCop: 3_450_000,
+      precioFinalCop: 3_450_000,
+      descuento: null,
       modo: "DISPONIBLE",
       urlAmigable: reloj.urlAmigable,
       imagenPrincipal: expect.objectContaining({

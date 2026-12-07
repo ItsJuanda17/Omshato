@@ -9,6 +9,7 @@ import {
   LogOutIcon,
   MenuIcon,
   PackageIcon,
+  TagIcon,
   WatchIcon,
   XIcon,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
 const secciones = [
   { href: "/admin/pedidos", etiqueta: "Pedidos", Icono: PackageIcon },
   { href: "/admin/relojes", etiqueta: "Relojes", Icono: WatchIcon },
+  { href: "/admin/descuentos", etiqueta: "Descuentos", Icono: TagIcon },
   { href: "/admin/enlaces", etiqueta: "Enlaces de contacto", Icono: LinkIcon },
   { href: "/admin/cuenta", etiqueta: "Mi cuenta", Icono: KeyRoundIcon },
 ];
