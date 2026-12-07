@@ -5,22 +5,25 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 
 import { CaptchaModule } from "../../common/captcha/captcha.module.js";
 import type { Env } from "../../config/env.schema.js";
+import { AccesosService } from "./accesos.service.js";
+import { AlertasSeguridadService } from "./alertas-seguridad.service.js";
 import { AlmacenSesiones } from "./almacen-sesiones.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
+import { AccesoAdministrador } from "./entities/acceso-administrador.entity.js";
 import { Administrador } from "./entities/administrador.entity.js";
 import { Sesion } from "./entities/sesion.entity.js";
 import { SesionAdministrador } from "./sesion-administrador.js";
 
 /**
- * Inicio de sesión, sesión del administrador, bloqueo por intentos y cambio de
- * contraseña. `AuthenticationModule` registra un guard global: toda ruta exige
+ * Inicio de sesión, sesión del administrador, bloqueo por intentos, registro de accesos con
+ * alertas por correo y cambio de contraseña. `AuthenticationModule` registra un guard global: toda ruta exige
  * sesión salvo las que llevan `@Public()`.
  */
 @Module({
   imports: [
     CaptchaModule,
-    TypeOrmModule.forFeature([Administrador, Sesion]),
+    TypeOrmModule.forFeature([Administrador, Sesion, AccesoAdministrador]),
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
@@ -34,6 +37,12 @@ import { SesionAdministrador } from "./sesion-administrador.js";
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AlmacenSesiones, SesionAdministrador],
+  providers: [
+    AuthService,
+    AccesosService,
+    AlertasSeguridadService,
+    AlmacenSesiones,
+    SesionAdministrador,
+  ],
 })
 export class AuthModule {}

@@ -516,6 +516,17 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   await esperar(2200);
   ok("el menú lleva a Mi cuenta", (await ruta()) === "/admin/cuenta", await ruta());
   ok("Mi cuenta muestra el correo", (await texto()).includes(cuentas.prueba.correo));
+  t = await texto();
+  ok("Mi cuenta lista los accesos recientes", t.includes("Accesos recientes"));
+  ok(
+    "los accesos incluyen el intento fallido y la entrada",
+    t.includes("Contraseña incorrecta") && t.includes("Entró"),
+  );
+  ok(
+    "los accesos dicen desde qué navegador se entró",
+    t.includes("Chrome en"),
+    t.raw.slice(t.raw.indexOf("accesos recientes"), t.raw.indexOf("accesos recientes") + 200),
+  );
   await nav.captura("cuenta");
 
   await clic("Cambiar contraseña", "button[type=submit]");

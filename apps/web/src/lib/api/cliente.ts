@@ -32,7 +32,10 @@ interface Opciones {
   formulario?: FormData;
   /** Envía la sesión del administrador. Sin sesión, el API responde 401 y se lleva al inicio de sesión. */
   conSesion?: boolean;
-  /** Reenvía la IP del visitante, para que el límite de solicitudes cuente por persona (SEI-8). */
+  /**
+   * Reenvía la IP y el navegador del visitante, para que el límite de solicitudes cuente por
+   * persona (SEI-8) y el registro de accesos diga desde dónde se entró.
+   */
   reenviarIp?: boolean;
   /** Segundos que puede reutilizarse la respuesta. Por defecto, nunca. */
   revalidar?: number;
@@ -63,6 +66,8 @@ export async function llamarApi<T>(
     const entrantes = await headers();
     const ip = entrantes.get("x-forwarded-for") ?? entrantes.get("x-real-ip");
     if (ip) cabeceras.set("X-Forwarded-For", ip);
+    const navegador = entrantes.get("user-agent");
+    if (navegador) cabeceras.set("User-Agent", navegador);
   }
   if (cuerpo !== undefined) cabeceras.set("Content-Type", "application/json");
 

@@ -24,6 +24,40 @@ export function slugificar(texto: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * "Chrome en Windows" a partir del `User-Agent`. Es una pista para que el administrador
+ * reconozca sus propios accesos, no una detección exacta.
+ */
+export function resumirDispositivo(userAgent: string | null) {
+  if (!userAgent) return "Dispositivo desconocido";
+  // El orden importa: Edge y Opera también dicen "Chrome", y Chrome también dice "Safari".
+  const navegador = /Edg\//.test(userAgent)
+    ? "Edge"
+    : /OPR\/|Opera/.test(userAgent)
+      ? "Opera"
+      : /Firefox\//.test(userAgent)
+        ? "Firefox"
+        : /Chrome\/|CriOS\//.test(userAgent)
+          ? "Chrome"
+          : /Safari\//.test(userAgent)
+            ? "Safari"
+            : null;
+  // Android e iPhone también dicen "Linux" y "Mac OS X": se miran primero.
+  const sistema = /Android/.test(userAgent)
+    ? "Android"
+    : /iPhone|iPad|iPod/.test(userAgent)
+      ? "iOS"
+      : /Windows/.test(userAgent)
+        ? "Windows"
+        : /Mac OS X|Macintosh/.test(userAgent)
+          ? "macOS"
+          : /Linux/.test(userAgent)
+            ? "Linux"
+            : null;
+  if (navegador && sistema) return `${navegador} en ${sistema}`;
+  return navegador ?? sistema ?? "Dispositivo desconocido";
+}
+
 const formatoFechaHoraBogota = new Intl.DateTimeFormat("es-CO", {
   day: "2-digit",
   month: "short",

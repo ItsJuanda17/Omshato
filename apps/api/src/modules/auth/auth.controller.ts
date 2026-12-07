@@ -1,8 +1,8 @@
 import { CurrentUser, Public, SignInService } from "@nestjs/authentication";
-import { Body, Controller, Get, HttpCode, Ip, Post } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Ip, Post } from "@nestjs/common";
 
-import { TurnstileService } from "../../common/captcha/turnstile.service.js";
 import { LimitarSolicitudes } from "../../common/decorators/limitar-solicitudes.decorator.js";
+import { recortar } from "./accesos.service.js";
 import type { AdministradorActual } from "./administrador-actual.js";
 import {
   type CambioContrasena,
@@ -21,12 +21,12 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly inicioSesion: SignInService,
-    private readonly turnstile: TurnstileService,
   ) {}
 
   /**
    * Crea la sesión y la deja en una cookie `HttpOnly`: el front nunca ve el token. Primero
-   * comprueba que quien llama es una persona, así un bot no gasta intentos de la cuenta.
+   * comprueba que quien llama es una persona, así un bot no gasta intentos de la cuenta, y deja
+   * constancia del intento (ver `AuthService.iniciarSesion`).
    */
   @Public()
   @Post("login")
@@ -35,10 +35,12 @@ export class AuthController {
   async iniciarSesion(
     @Body({ schema: esquemaInicioSesion }) datos: InicioSesion,
     @Ip() ip: string,
+    @Headers("user-agent") dispositivo: string | undefined,
   ) {
-    await this.turnstile.verificar(datos.tokenTurnstile, ip);
-    const administrador = await this.auth.verificarCredenciales(datos.correo, datos.contrasena);
-    await this.inicioSesion.signIn(String(administrador.id), { method: "password" });
+    const administrador = await this.auth.iniciarSesion(datos, {
+      ip: recortar(ip, 45) ?? undefined,
+      dispositivo: recortar(dispositivo, 200) ?? undefined,
+    });
     return { administrador };
   }
 
@@ -52,6 +54,21 @@ export class AuthController {
   @Get("yo")
   yo(@CurrentUser() administrador: AdministradorActual) {
     return { administrador };
+  }
+
+  /** Los últimos intentos de inicio de sesión sobre esta cuenta, para que vea si alguien probó entrar. */
+  @Get("accesos")
+  async accesos(@CurrentUser() administrador: AdministradorActual) {
+    const accesos = await this.auth.accesosRecientes(administrador.id);
+    return {
+      accesos: accesos.map(({ id, resultado, ip, dispositivo, fecha }) => ({
+        id,
+        resultado,
+        ip,
+        dispositivo,
+        fecha,
+      })),
+    };
   }
 
   @Post("cambiar-contrasena")
