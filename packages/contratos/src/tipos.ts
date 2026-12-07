@@ -186,3 +186,13 @@ export interface ErrorApi {
   ruta: string;
   fecha: string;
 }
+
+/** El resumen de pedidos del panel: para el contador del menú y las tarjetas de la lista. */
+export interface ResumenPedidos {
+  /** Cuántos pedidos hay en cada estado. */
+  porEstado: Record<EstadoPedido, number>;
+  /** Los que esperan que el vendedor los atienda: recibidos y por conseguir con proveedor. */
+  porAtender: number;
+  /** Los creados en el mes en curso (hora de Colombia), sin contar los cancelados. */
+  mes: { pedidos: number; valorCop: number };
+}

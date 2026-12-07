@@ -12,10 +12,36 @@ import { Precio } from "@/components/relojes/precio";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { listarPedidos } from "@/lib/api/pedidos";
+import { listarPedidos, obtenerResumenPedidos } from "@/lib/api/pedidos";
 import type { EstadoPedido } from "@/lib/api/tipos";
-import { formatoFechaHora, normalizar } from "@/lib/formato";
+import { formatoCOP, formatoFechaHora, normalizar } from "@/lib/formato";
 import { estadosEnOrden, etiquetasEstado } from "@/lib/pedidos/estados";
+
+/** Tres cifras para ver de un vistazo cómo va el negocio. Si no cargan, la lista sigue sirviendo. */
+function ResumenDelMes() {
+  const resumen = useQuery({
+    queryKey: ["pedidos", "resumen"],
+    queryFn: () => obtenerResumenPedidos(),
+  });
+  if (!resumen.data) return null;
+  const { porAtender, mes } = resumen.data;
+
+  const cifras = [
+    { etiqueta: "Por atender", valor: String(porAtender) },
+    { etiqueta: "Pedidos del mes", valor: String(mes.pedidos) },
+    { etiqueta: "Valor del mes", valor: formatoCOP(mes.valorCop) },
+  ];
+  return (
+    <dl data-resumen-pedidos className="grid gap-px border border-linea bg-linea sm:grid-cols-3">
+      {cifras.map(({ etiqueta, valor }) => (
+        <div key={etiqueta} className="space-y-1 bg-carbon px-5 py-4">
+          <dt className="etiqueta">{etiqueta}</dt>
+          <dd className="dato text-headline-md text-tinta">{valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function ListaPedidos() {
   const [estado, setEstado] = useState<EstadoPedido | null>(null);
@@ -43,6 +69,8 @@ export function ListaPedidos() {
         <p className="etiqueta">Gestión</p>
         <h1 className="font-display text-headline-lg uppercase">Pedidos</h1>
       </header>
+
+      <ResumenDelMes />
 
       <div className="space-y-5 border border-linea bg-superficie p-5">
         <div className="space-y-2">

@@ -21,6 +21,12 @@ export class PedidosAdminController {
     return this.pedidos.listar();
   }
 
+  /** Va antes de ":id": si no, "resumen" se leería como un id. */
+  @Get("resumen")
+  resumen() {
+    return this.pedidos.resumen();
+  }
+
   @Get(":id")
   obtener(@Param("id", { schema: esquemaId }) id: number) {
     return this.pedidos.obtener(id);

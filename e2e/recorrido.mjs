@@ -65,6 +65,44 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
     !html.includes("Promaster Dive") && !html.includes("Aquis Date"),
   );
 
+  // ---------- Catálogo: orden ----------
+  const preciosDelCatalogo = () =>
+    ev(`[...document.querySelectorAll('main ul li')]
+      .map((li) => (li.textContent.match(/\\$\\s?([\\d.]+)/) ?? [])[1])
+      .filter(Boolean)
+      .map((p) => Number(p.replace(/\\./g, '')))`);
+  const estaOrdenado = (lista, sentido) =>
+    lista.length > 2 &&
+    lista.every((p, i) => i === 0 || (sentido === "asc" ? lista[i - 1] <= p : lista[i - 1] >= p));
+
+  await ir("/?orden=precio-asc", 2500);
+  const ascendente = await preciosDelCatalogo();
+  ok("orden por menor precio", estaOrdenado(ascendente, "asc"), ascendente.join(","));
+  await ir("/?orden=precio-desc", 2500);
+  const descendente = await preciosDelCatalogo();
+  ok("orden por mayor precio", estaOrdenado(descendente, "desc"), descendente.join(","));
+  ok(
+    "el orden por mayor precio es el inverso del de menor precio",
+    ascendente.join() === descendente.toReversed().join(),
+  );
+  await ir("/?orden=cualquier-cosa", 2500);
+  ok(
+    "un orden inválido en la URL se ignora (no rompe la página)",
+    (await contar("main ul li")) > 2,
+  );
+  await ir("/", 2500);
+  await clic("Menor precio", "button");
+  await esperar(500);
+  ok(
+    "elegir 'Menor precio' lo deja en la URL",
+    (await ev("location.search")) === "?orden=precio-asc",
+    await ev("location.search"),
+  );
+  ok(
+    "el orden elegido no cuenta como filtro (no aparece 'Limpiar filtros')",
+    !(await texto()).includes("limpiar filtros"),
+  );
+
   await ir("/relojes/tissot-prx-powermatic-80", 2500);
   let t = await texto();
   ok("ficha muestra nombre y precio", t.includes("PRX Powermatic 80") && t.includes("3.450.000"));
@@ -255,6 +293,24 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   await esperar(800);
   const filas = await contar('main ul a[href^="/admin/pedidos/"]');
   ok("lista los 2 pedidos hechos", filas === 2, String(filas));
+  const contador = await ev(
+    `document.querySelector("[data-contador-pedidos]")?.textContent?.trim() ?? ""`,
+  );
+  ok(
+    "el menú avisa que hay 2 pedidos por atender",
+    contador.startsWith("2") && contador.includes("por atender"),
+    contador,
+  );
+  const tarjetas = await ev(
+    `document.querySelector("[data-resumen-pedidos]")?.textContent?.replace(/\\s+/g, " ") ?? ""`,
+  );
+  ok(
+    "la lista resume por atender, pedidos y valor del mes",
+    /Por atender\s*2/.test(tarjetas) &&
+      /Pedidos del mes\s*2/.test(tarjetas) &&
+      /Valor del mes\s*\$[\d.]+/.test(tarjetas),
+    tarjetas,
+  );
   await nav.captura("pedidos");
 
   await ir("/admin/pedidos/1", 2500);

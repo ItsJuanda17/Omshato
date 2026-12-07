@@ -8,6 +8,7 @@ import type {
   PedidoPublico,
   Resultado,
   ResultadoCrearPedido,
+  ResumenPedidos,
 } from "@/lib/api/tipos";
 
 /**
@@ -47,6 +48,11 @@ export async function crearPedido(datos: NuevoPedido): Promise<ResultadoCrearPed
 /** Lista de pedidos del panel, del más reciente al más antiguo (REQ-GPE-1). */
 export async function listarPedidos(): Promise<Pedido[]> {
   return leerApi<Pedido[]>("/admin/pedidos", { conSesion: true });
+}
+
+/** Cuántos pedidos hay por atender y cuánto va del mes: alimenta el contador del menú. */
+export async function obtenerResumenPedidos(): Promise<ResumenPedidos> {
+  return leerApi<ResumenPedidos>("/admin/pedidos/resumen", { conSesion: true });
 }
 
 /** Detalle de un pedido con su historial y sus notas (REQ-GPE-3). */
