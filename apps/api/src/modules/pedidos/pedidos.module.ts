@@ -3,6 +3,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 
 import { CatalogoModule } from "../catalogo/catalogo.module.js";
 import { Reloj } from "../catalogo/entities/reloj.entity.js";
+import { NotificacionesModule } from "../notificaciones/notificaciones.module.js";
 import { Ciudad } from "../ubicaciones/entities/ciudad.entity.js";
 import { EstadoPedido } from "./entities/estado-pedido.entity.js";
 import { HistorialEstado } from "./entities/historial-estado.entity.js";
@@ -17,6 +18,7 @@ import { PedidosService } from "./pedidos.service.js";
 @Module({
   imports: [
     CatalogoModule,
+    NotificacionesModule,
     // Reloj y Ciudad se consultan dentro de la transacción del pedido, por su administrador de entidades.
     TypeOrmModule.forFeature([Pedido, HistorialEstado, NotaPedido, EstadoPedido, Reloj, Ciudad]),
   ],

@@ -44,6 +44,12 @@ const entorno = {
   CORS_ORIGIN: BASE,
   // El límite de solicitudes tiene su propia prueba; aquí estorbaría con tantos inicios de sesión.
   LIMITE_SOLICITUDES: "apagado",
+  // La prueba no usa las claves reales de tu .env: ni el captcha ni el correo.
+  TURNSTILE_SECRET: "",
+  TURNSTILE_SITE_KEY: "",
+  SMTP_URL: "",
+  CORREO_PEDIDOS: "",
+  CORREO_REMITENTE: "",
   API_URL: `http://localhost:${PUERTO_API}`,
 };
 

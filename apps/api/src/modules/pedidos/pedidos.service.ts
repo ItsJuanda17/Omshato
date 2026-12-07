@@ -10,6 +10,7 @@ import { Repository } from "typeorm";
 
 import { DescuentosService } from "../catalogo/descuentos.service.js";
 import { Reloj } from "../catalogo/entities/reloj.entity.js";
+import { NotificacionesService } from "../notificaciones/notificaciones.service.js";
 import { Ciudad } from "../ubicaciones/entities/ciudad.entity.js";
 import { HistorialEstado } from "./entities/historial-estado.entity.js";
 import { Pedido } from "./entities/pedido.entity.js";
@@ -24,6 +25,7 @@ export class PedidosService {
   constructor(
     @InjectRepository(Pedido) private readonly pedidos: Repository<Pedido>,
     private readonly descuentos: DescuentosService,
+    private readonly notificaciones: NotificacionesService,
   ) {}
 
   /**
@@ -40,7 +42,10 @@ export class PedidosService {
 
     try {
       const id = await this.pedidos.manager.transaction((manager) => this.insertar(manager, datos));
-      return { pedido: await this.cargar(id), creado: true };
+      const pedido = await this.cargar(id);
+      // Sin esperarlo: el pedido ya está guardado y un correo lento o caído no debe demorarlo.
+      void this.notificaciones.pedidoNuevo(pedido);
+      return { pedido, creado: true };
     } catch (error) {
       // Dos envíos idénticos a la vez: gana uno y el otro recibe ese mismo pedido.
       if ((error as { driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION) {

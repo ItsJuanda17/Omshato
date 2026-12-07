@@ -4,6 +4,7 @@ import { APP_FILTER } from "@nestjs/core";
 import { ThrottlerModule } from "@nestjs/throttler";
 
 import { AppController } from "./app.controller.js";
+import { CorreoModule } from "./common/correo/correo.module.js";
 import { FiltroExcepciones } from "./common/filters/excepciones.filter.js";
 import type { Env } from "./config/env.schema.js";
 import { ConfiguracionModule } from "./config/configuracion.module.js";
@@ -28,6 +29,7 @@ import { UbicacionesModule } from "./modules/ubicaciones/ubicaciones.module.js";
       }),
     }),
     DatabaseModule,
+    CorreoModule,
     AuthModule,
     CatalogoModule,
     PedidosModule,

@@ -49,6 +49,19 @@ export const esquemaEnv = z
     // las alertas quedan en el registro de accesos del panel y en el log, pero no llegan por correo.
     SMTP_URL: opcional(z.string().regex(/^smtps?:\/\//, "Usa una dirección smtp:// o smtps://")),
     CORREO_REMITENTE: opcional(z.string().min(3)),
+    // A quién llega el aviso de pedido nuevo: uno o varios correos separados por coma. Sin esto,
+    // llega a las cuentas del panel (administrador).
+    CORREO_PEDIDOS: opcional(
+      z
+        .string()
+        .transform((texto) =>
+          texto
+            .split(",")
+            .map((correo) => correo.trim())
+            .filter(Boolean),
+        )
+        .pipe(z.array(z.email()).min(1, "CORREO_PEDIDOS necesita al menos un correo válido")),
+    ),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.TURNSTILE_SECRET) {
