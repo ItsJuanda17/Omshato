@@ -1,4 +1,12 @@
-import { MAXIMO_FOTOS } from "@omshato/contratos";
+import {
+  garantiaReloj,
+  generoReloj,
+  marcaNuevaReloj,
+  MAXIMO_FOTOS,
+  nombreReloj,
+  plazoEstimadoReloj,
+  textoLargoReloj,
+} from "@omshato/contratos";
 import { z } from "zod";
 
 /**
@@ -22,38 +30,21 @@ const precio = z
     "Escribe el precio como un número entero mayor que cero, sin puntos, comas ni decimales.",
   );
 
-const nombre = z
-  .string()
-  .trim()
-  .min(1, "Escribe el nombre del reloj.")
-  .max(150, "El nombre es demasiado largo. Usa máximo 150 caracteres.");
-
-const garantia = z
-  .string()
-  .trim()
-  .min(1, "Escribe la garantía del reloj.")
-  .max(150, "La garantía es demasiado larga. Usa máximo 150 caracteres.");
-
-const genero = z.string().trim().min(1, "Elige un género.").max(20);
-const textoLargo = z
-  .string()
-  .trim()
-  .max(2000, "El texto es demasiado largo. Usa máximo 2000 caracteres.");
-const plazo = z.string().trim().max(60, "El plazo es demasiado largo. Usa máximo 60 caracteres.");
+// Los textos son los del paquete de contratos: se sanitizan igual que en el API.
 
 export const esquemaFormularioReloj = z
   .object({
-    nombre,
+    nombre: nombreReloj,
     marca: z.string().min(1, "Elige una marca."),
-    marcaNueva: z.string().trim().max(80, "El nombre de la marca es demasiado largo."),
-    genero,
+    marcaNueva: marcaNuevaReloj,
+    genero: generoReloj,
     precio,
     modo: z.enum(["DISPONIBLE", "BAJO_PEDIDO"]),
     cantidad: z.string().trim(),
-    plazoEstimado: plazo,
-    garantia,
-    detalleMecanica: textoLargo,
-    descripcion: textoLargo,
+    plazoEstimado: plazoEstimadoReloj,
+    garantia: garantiaReloj,
+    detalleMecanica: textoLargoReloj,
+    descripcion: textoLargoReloj,
     visible: z.boolean(),
     /** Claves de las fotos ya subidas, en orden. La primera es la principal. */
     fotos: z

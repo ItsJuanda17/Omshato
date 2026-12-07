@@ -5,3 +5,4 @@ export * from "./estados.js";
 export * from "./pedidos.js";
 export * from "./relojes.js";
 export * from "./tipos.js";
+export * from "./texto.js";

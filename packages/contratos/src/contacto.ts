@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { textoLinea } from "./texto.js";
 import type { ContactoPublico, TipoEnlace } from "./tipos.js";
 
 /** Lo mínimo de un enlace para resolver el contacto público. */
@@ -57,32 +58,47 @@ export function resolverContacto(enlaces: EnlaceGuardado[]): ContactoPublico {
  * Enlaces de contacto (REQ-CON-5). Un enlace puede quedar vacío; si está activo, tiene que
  * ser válido. El formato del teléfono está por confirmar (TBD-21).
  */
-const perfil = (dominio: RegExp, ejemplo: string) =>
-  z
-    .string()
-    .trim()
-    .max(255)
-    .refine(
-      (valor) => valor === "" || (/^https:\/\//i.test(valor) && dominio.test(valor)),
-      `Escribe la dirección completa del perfil, por ejemplo ${ejemplo}.`,
-    );
+/**
+ * Una dirección https cuyo servidor es el de la red social (o uno de sus subdominios). Se lee
+ * como URL en vez de buscar el texto: así "https://sitio-malo.com/?x=instagram.com/" no pasa,
+ * ni tampoco una dirección con usuario y clave, con espacios o con otro protocolo.
+ */
+function esPerfilDe(valor: string, dominio: string) {
+  if (/\s/u.test(valor)) {
+    return false;
+  }
+  let url: URL;
+  try {
+    url = new URL(valor);
+  } catch {
+    return false;
+  }
+  return (
+    url.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    (url.hostname === dominio || url.hostname.endsWith(`.${dominio}`))
+  );
+}
+
+const perfil = (dominio: string, ejemplo: string) =>
+  textoLinea({ max: 255, mensajeMax: "La dirección es demasiado larga." }).refine(
+    (valor) => valor === "" || esPerfilDe(valor, dominio),
+    `Escribe la dirección completa del perfil, por ejemplo ${ejemplo}.`,
+  );
 
 const enlace = (valor: z.ZodType<string, string>) => z.object({ valor, activo: z.boolean() });
 
 export const esquemaEnlaces = z
   .object({
     whatsapp: enlace(
-      z
-        .string()
-        .trim()
-        .max(255)
-        .refine(
-          (valor) => valor === "" || normalizarWhatsapp(valor) !== null,
-          "Escribe un número válido, con 10 dígitos o con indicativo de país.",
-        ),
+      textoLinea({ max: 255, mensajeMax: "El número es demasiado largo." }).refine(
+        (valor) => valor === "" || normalizarWhatsapp(valor) !== null,
+        "Escribe un número válido, con 10 dígitos o con indicativo de país.",
+      ),
     ),
-    instagram: enlace(perfil(/instagram\.com\//i, "https://www.instagram.com/omsha_to")),
-    tiktok: enlace(perfil(/tiktok\.com\//i, "https://www.tiktok.com/@omsha_to")),
+    instagram: enlace(perfil("instagram.com", "https://www.instagram.com/omsha_to")),
+    tiktok: enlace(perfil("tiktok.com", "https://www.tiktok.com/@omsha_to")),
   })
   .superRefine((datos, contexto) => {
     for (const clave of ["whatsapp", "instagram", "tiktok"] as const) {
