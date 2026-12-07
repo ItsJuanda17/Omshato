@@ -19,6 +19,41 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   const publico = async (ruta) => (await fetch(base + ruta)).text();
   const estadoPublico = async (ruta) => (await fetch(base + ruta)).status;
 
+  // ---------- Cabeceras de seguridad ----------
+  for (const ruta of ["/", "/admin/login"]) {
+    const { headers } = await fetch(base + ruta);
+    const politica = headers.get("content-security-policy") ?? "";
+    ok(
+      `[${ruta}] la política de contenido no deja incrustar el sitio`,
+      politica.includes("frame-ancestors 'none'"),
+    );
+    ok(
+      `[${ruta}] la política solo carga scripts propios y de Turnstile`,
+      politica.includes("script-src 'self'") &&
+        politica.includes("https://challenges.cloudflare.com") &&
+        !politica.includes("unsafe-eval"),
+    );
+    ok(
+      `[${ruta}] la política prohíbe objetos y formularios hacia fuera`,
+      politica.includes("object-src 'none'") && politica.includes("form-action 'self'"),
+    );
+    ok(
+      `[${ruta}] X-Frame-Options y nosniff`,
+      headers.get("x-frame-options") === "DENY" &&
+        headers.get("x-content-type-options") === "nosniff",
+    );
+    ok(`[${ruta}] no anuncia con qué está hecho`, !headers.has("x-powered-by"));
+    ok(
+      `[${ruta}] sin HTTPS configurado no manda HSTS ni fuerza la redirección`,
+      !headers.has("strict-transport-security") && !politica.includes("upgrade-insecure-requests"),
+    );
+  }
+  ok(
+    "una visita con X-Forwarded-Proto http no se redirige cuando el sitio no es https",
+    (await fetch(base + "/", { headers: { "x-forwarded-proto": "http" }, redirect: "manual" }))
+      .status === 200,
+  );
+
   // ---------- Sitio público ----------
   let html = await publico("/");
   ok(
@@ -209,6 +244,10 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   ok(
     "la cookie de sesión es HttpOnly",
     cookies.find((c) => c.name === "omshato_sesion")?.httpOnly === true,
+  );
+  ok(
+    "la cookie de sesión es SameSite=Strict",
+    cookies.find((c) => c.name === "omshato_sesion")?.sameSite === "Strict",
   );
   ok("el navegador no recibe la cookie del API", !cookies.some((c) => c.name === "__Host-sid"));
 
