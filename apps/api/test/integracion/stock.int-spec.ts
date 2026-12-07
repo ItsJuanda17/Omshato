@@ -1,9 +1,11 @@
 import { StorageDisk } from "@nestjs/storage";
 import request from "supertest";
 
+import { CONTACTO_DEL_CLIENTE, poblarContacto } from "../../src/database/stock/poblar-contacto.js";
 import { poblarStock } from "../../src/database/stock/poblar-stock.js";
 import { RELOJES_STOCK } from "../../src/database/stock/relojes-stock.js";
 import { CatalogoAdminService } from "../../src/modules/catalogo/catalogo-admin.service.js";
+import { ContactoService } from "../../src/modules/contacto/contacto.service.js";
 import { type ContextoIntegracion, crearAppConBaseDeDatos } from "../ayudantes/app-integracion.js";
 
 let contexto: ContextoIntegracion;
@@ -96,5 +98,34 @@ describe("poblarStock", () => {
 
     expect(resultado).toEqual({ creados: 1, omitidos: 11 });
     expect(await catalogo.listar()).toHaveLength(12);
+  });
+});
+
+describe("poblarContacto", () => {
+  it("carga los enlaces del cliente y el sitio los muestra", async () => {
+    const contacto = contexto.app.get(ContactoService);
+
+    expect(await poblarContacto(contacto)).toBe(true);
+
+    const publico = (await request(contexto.app.getHttpServer()).get("/api/contacto").expect(200))
+      .body;
+    expect(publico).toEqual({
+      whatsapp: { numero: "573052088279", visible: "+57 305 208 8279" },
+      instagram: { url: "https://www.instagram.com/omsha_to/", usuario: "omsha_to" },
+      tiktok: { url: "https://www.tiktok.com/@omsha_to", usuario: "omsha_to" },
+    });
+  });
+
+  it("no pisa lo que el administrador ya escribió", async () => {
+    const contacto = contexto.app.get(ContactoService);
+    await contacto.actualizar({
+      ...CONTACTO_DEL_CLIENTE,
+      whatsapp: { valor: "3001234567", activo: true },
+    });
+
+    expect(await poblarContacto(contacto)).toBe(false);
+
+    const [whatsapp] = await contacto.listar();
+    expect(whatsapp.valor).toBe("3001234567");
   });
 });
