@@ -14,17 +14,21 @@ import { TarjetaReloj } from "@/components/relojes/tarjeta-reloj";
 import type { Marca, ModoReloj, RelojResumen } from "@/lib/api/tipos";
 import {
   escribirFiltros,
+  etiquetasOrden,
   filtrarRelojes,
   filtrosVacios,
   hayFiltros,
   leerFiltros,
   leerPrecio,
+  ordenarRelojes,
   validarRangoPrecio,
   type FiltrosCatalogo,
+  type OrdenCatalogo,
 } from "@/lib/catalogo/filtros";
 import { formatoCOP, slugificar } from "@/lib/formato";
 
 const MODOS: ModoReloj[] = ["DISPONIBLE", "BAJO_PEDIDO"];
+const ORDENES = Object.keys(etiquetasOrden) as OrdenCatalogo[];
 const ESPERA_ESCRITURA_MS = 250;
 
 /**
@@ -94,13 +98,17 @@ export function CatalogoInteractivo({ relojes, marcas, enlaceChat }: Props) {
     return () => clearTimeout(pausa);
   }, [busqueda, minimo, maximo, errorPrecio]);
 
-  const visibles = useMemo(() => filtrarRelojes(relojes, filtros), [relojes, filtros]);
+  const visibles = useMemo(
+    () => ordenarRelojes(filtrarRelojes(relojes, filtros), filtros.orden),
+    [relojes, filtros],
+  );
 
   function limpiar() {
     setBusqueda("");
     setMinimo("");
     setMaximo("");
-    actualizarUrl(filtrosVacios);
+    // Limpiar quita los filtros, no cambia cómo se ordena la lista.
+    actualizarUrl({ ...filtrosVacios, orden: filtros.orden });
   }
 
   const nombreMarca = marcas.find((m) => slugificar(m.nombre) === filtros.marca)?.nombre;
@@ -281,6 +289,21 @@ export function CatalogoInteractivo({ relojes, marcas, enlaceChat }: Props) {
             )}
           </fieldset>
         </div>
+
+        <fieldset>
+          <legend className="etiqueta mb-3">Ordenar por</legend>
+          <div className="flex flex-wrap gap-2">
+            {ORDENES.map((orden) => (
+              <Chip
+                key={orden}
+                activo={filtros.orden === orden}
+                onClick={() => actualizarUrl({ orden })}
+              >
+                {etiquetasOrden[orden]}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
