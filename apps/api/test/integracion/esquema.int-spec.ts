@@ -71,7 +71,7 @@ function datosPedido(reloj: Reloj, cambios: Partial<Pedido> = {}): Partial<Pedid
 }
 
 describe("migración y seeds", () => {
-  it("crea las tablas del modelo, la de sesiones, la de descuentos y la de accesos", async () => {
+  it("crea las tablas del modelo, la de sesiones, la de descuentos, la de accesos y la de recuperación", async () => {
     const filas: { tablename: string }[] = await ds.query(
       "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations'",
     );
@@ -91,6 +91,7 @@ describe("migración y seeds", () => {
         "marca",
         "nota_pedido",
         "pedido",
+        "recuperacion_contrasena",
         "reloj",
         "sesion",
       ].sort(),
@@ -472,6 +473,10 @@ describe("reversión de la migración", () => {
   // Va al final: borra el esquema y lo deja listo otra vez.
   it("se puede revertir y volver a aplicar", async () => {
     // Una migración por vez, de la más nueva a la primera.
+    await ds.undoLastMigration();
+    expect(await ds.query("SELECT to_regclass('recuperacion_contrasena') AS tabla")).toEqual([
+      { tabla: null },
+    ]);
     await ds.undoLastMigration();
     expect(await ds.query("SELECT to_regclass('acceso_administrador') AS tabla")).toEqual([
       { tabla: null },

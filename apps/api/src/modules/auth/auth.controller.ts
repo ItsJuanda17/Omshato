@@ -8,9 +8,14 @@ import {
   type CambioContrasena,
   esquemaCambioContrasena,
   esquemaInicioSesion,
+  esquemaRestablecerContrasena,
+  esquemaSolicitudRecuperacion,
   type InicioSesion,
+  type RestablecerContrasena,
+  type SolicitudRecuperacion,
 } from "./auth.schemas.js";
 import { AuthService } from "./auth.service.js";
+import { RecuperacionService } from "./recuperacion.service.js";
 
 /**
  * Sesión del administrador (CU-10, CU-11, CU-12). Todas las rutas exigen sesión
@@ -21,6 +26,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly inicioSesion: SignInService,
+    private readonly recuperacion: RecuperacionService,
   ) {}
 
   /**
@@ -42,6 +48,34 @@ export class AuthController {
       dispositivo: recortar(dispositivo, 200) ?? undefined,
     });
     return { administrador };
+  }
+
+  /**
+   * Manda por correo un enlace para elegir una contraseña nueva. Responde siempre igual, exista
+   * o no la cuenta (ver `RecuperacionService`), y pide la prueba de Turnstile como el inicio de sesión.
+   */
+  @Public()
+  @Post("recuperar")
+  @LimitarSolicitudes(5, 15)
+  @HttpCode(204)
+  async recuperar(
+    @Body({ schema: esquemaSolicitudRecuperacion }) datos: SolicitudRecuperacion,
+    @Ip() ip: string,
+  ) {
+    await this.recuperacion.solicitar(
+      datos.correo,
+      datos.tokenTurnstile,
+      recortar(ip, 45) ?? undefined,
+    );
+  }
+
+  /** Cambia la contraseña con el código del enlace del correo y cierra todas las sesiones de la cuenta. */
+  @Public()
+  @Post("restablecer")
+  @LimitarSolicitudes(10, 15)
+  @HttpCode(204)
+  async restablecer(@Body({ schema: esquemaRestablecerContrasena }) datos: RestablecerContrasena) {
+    await this.recuperacion.restablecer(datos.token, datos.contrasenaNueva);
   }
 
   @Post("logout")

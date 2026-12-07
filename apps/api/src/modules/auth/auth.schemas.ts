@@ -5,6 +5,10 @@ import { z } from "zod";
 export {
   type CambioContrasena,
   esquemaCambioContrasena,
+  esquemaRestablecerContrasena,
+  esquemaSolicitudRecuperacion,
+  type RestablecerContrasena,
+  type SolicitudRecuperacion,
   LARGO_MAXIMO_CONTRASENA,
   LARGO_MINIMO_CONTRASENA,
 } from "@omshato/contratos";

@@ -12,7 +12,9 @@ import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 import { AccesoAdministrador } from "./entities/acceso-administrador.entity.js";
 import { Administrador } from "./entities/administrador.entity.js";
+import { RecuperacionContrasena } from "./entities/recuperacion-contrasena.entity.js";
 import { Sesion } from "./entities/sesion.entity.js";
+import { RecuperacionService } from "./recuperacion.service.js";
 import { SesionAdministrador } from "./sesion-administrador.js";
 
 /**
@@ -23,7 +25,7 @@ import { SesionAdministrador } from "./sesion-administrador.js";
 @Module({
   imports: [
     CaptchaModule,
-    TypeOrmModule.forFeature([Administrador, Sesion, AccesoAdministrador]),
+    TypeOrmModule.forFeature([Administrador, Sesion, AccesoAdministrador, RecuperacionContrasena]),
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
@@ -41,6 +43,7 @@ import { SesionAdministrador } from "./sesion-administrador.js";
     AuthService,
     AccesosService,
     AlertasSeguridadService,
+    RecuperacionService,
     AlmacenSesiones,
     SesionAdministrador,
   ],

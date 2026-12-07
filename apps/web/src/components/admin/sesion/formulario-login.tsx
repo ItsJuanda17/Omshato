@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Campo } from "@/components/ui/campo";
@@ -17,9 +18,11 @@ import { Turnstile } from "./turnstile";
 interface Props {
   /** La clave pública de Turnstile. Sin ella (desarrollo) el formulario no pide el reto. */
   claveTurnstile?: string;
+  /** Llegó desde el enlace de recuperación: se le avisa que su contraseña ya cambió. */
+  contrasenaRestablecida?: boolean;
 }
 
-export function FormularioLogin({ claveTurnstile }: Props) {
+export function FormularioLogin({ claveTurnstile, contrasenaRestablecida }: Props) {
   const router = useRouter();
   const [errorSesion, setErrorSesion] = useState<string | null>(null);
   const [entrando, setEntrando] = useState(false);
@@ -64,6 +67,13 @@ export function FormularioLogin({ claveTurnstile }: Props) {
       noValidate
       className="space-y-6 border border-linea bg-superficie p-6"
     >
+      {contrasenaRestablecida && !errorSesion && (
+        <div role="status" className="flex items-start gap-3 border border-linea p-4">
+          <CircleCheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p className="text-body-md text-tinta">Tu contraseña cambió. Entra con la nueva.</p>
+        </div>
+      )}
+
       {errorSesion && (
         <div role="alert" className="flex items-start gap-3 border border-tinta p-4">
           <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -109,6 +119,13 @@ export function FormularioLogin({ claveTurnstile }: Props) {
       >
         {isSubmitting || entrando ? "Entrando…" : "Ingresar al panel"}
       </Button>
+
+      <Link
+        href="/admin/recuperar"
+        className="etiqueta block text-center underline underline-offset-4"
+      >
+        ¿Olvidaste tu contraseña?
+      </Link>
     </form>
   );
 }

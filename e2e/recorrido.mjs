@@ -258,6 +258,61 @@ export async function recorrido({ nav, informe, base, api, foto, cuentas }) {
   await ir("/admin/pedidos");
   ok("sin sesión redirige al login", (await ruta()) === "/admin/login", await ruta());
 
+  // ---------- Recuperar la contraseña ----------
+  // El flujo completo, con el código real del correo, lo prueba la integración del API; aquí se
+  // comprueba lo que se ve en el navegador.
+  await ir("/admin/login", 1500);
+  ok(
+    "el login ofrece recuperar la contraseña",
+    (await ev(`document.querySelector('a[href="/admin/recuperar"]')?.textContent ?? ""`)).includes(
+      "Olvidaste",
+    ),
+  );
+
+  const mensajeDeRecuperacion = async (correo) => {
+    await ir("/admin/recuperar", 1500);
+    await escribir("#correo", correo);
+    await clic("Enviarme el enlace");
+    await esperar(1500);
+    return ev(
+      `document.querySelector("[data-recuperacion-enviada]")?.textContent?.replace(/\\s+/g, " ") ?? ""`,
+    );
+  };
+  const paraDesconocido = await mensajeDeRecuperacion("nadie@omshato.com");
+  const paraReal = await mensajeDeRecuperacion(cuentas.prueba.correo);
+  ok(
+    "pedir el enlace confirma sin revelar si la cuenta existe",
+    paraDesconocido.includes("Si nadie@omshato.com es la cuenta") &&
+      paraDesconocido.replace("nadie@omshato.com", "X") ===
+        paraReal.replace(cuentas.prueba.correo, "X"),
+    `${paraDesconocido} | ${paraReal}`,
+  );
+
+  await ir("/admin/restablecer", 1500);
+  ok(
+    "sin código en la dirección, el enlace se rechaza",
+    (await texto()).includes("Este enlace no es válido"),
+  );
+
+  await ir(`/admin/restablecer?token=${"a".repeat(43)}`, 1500);
+  ok(
+    "la página del enlace no filtra el código en el Referer",
+    (await ev(`document.querySelector('meta[name="referrer"]')?.content ?? ""`)) === "no-referrer",
+  );
+  await escribir("#contrasenaNueva", "una-clave-nueva-123");
+  await escribir("#confirmacion", "otra-clave-distinta-1");
+  await clic("Cambiar contraseña");
+  await esperar(600);
+  ok("pide repetir la misma contraseña", (await texto()).includes("Las contraseñas no coinciden"));
+  await escribir("#confirmacion", "una-clave-nueva-123");
+  await clic("Cambiar contraseña");
+  await esperar(1500);
+  t = await texto();
+  ok(
+    "un enlace inventado no cambia nada y ofrece pedir otro",
+    t.includes("ya no sirve") && t.includes("Pedir un enlace nuevo"),
+  );
+
   async function entrar(correo, contrasena, espera = 3000) {
     await ir("/admin/login", 1500);
     await escribir("#correo", correo);
