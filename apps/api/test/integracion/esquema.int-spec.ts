@@ -223,6 +223,25 @@ describe("reglas del esquema", () => {
     expect(await sinDireccion).toBe(ERROR_PG.restriccion);
   });
 
+  it("el barrio y la información adicional son opcionales, pero no pueden quedar en blanco", async () => {
+    const reloj = await crearReloj();
+    const pedidos = ds.getRepository(Pedido);
+
+    const antiguo = codigoDeError(pedidos.save(datosPedido(reloj)));
+    const barrioVacio = codigoDeError(pedidos.save(datosPedido(reloj, { barrio: "  " })));
+    const infoVacia = codigoDeError(pedidos.save(datosPedido(reloj, { informacionAdicional: "" })));
+    const completo = codigoDeError(
+      pedidos.save(
+        datosPedido(reloj, { barrio: "Laureles", informacionAdicional: "Casa, piso 03" }),
+      ),
+    );
+
+    expect(await antiguo).toBeUndefined();
+    expect(await barrioVacio).toBe(ERROR_PG.restriccion);
+    expect(await infoVacia).toBe(ERROR_PG.restriccion);
+    expect(await completo).toBeUndefined();
+  });
+
   it("no permite eliminar un reloj que tiene pedidos (RN-8)", async () => {
     const reloj = await crearReloj();
     await ds.getRepository(Pedido).save(datosPedido(reloj));
@@ -370,25 +389,6 @@ describe("entidades", () => {
   });
 });
 
-describe("reversión de la migración", () => {
-  // Va al final: borra el esquema y lo deja listo otra vez.
-  it("se puede revertir y volver a aplicar", async () => {
-    // Una migración por vez, de la más nueva a la primera.
-    await ds.undoLastMigration();
-    expect(await ds.query("SELECT to_regclass('numero_pedido_seq') AS secuencia")).toEqual([
-      { secuencia: null },
-    ]);
-    await ds.undoLastMigration();
-    expect(await ds.query("SELECT to_regclass('sesion') AS tabla")).toEqual([{ tabla: null }]);
-    await ds.undoLastMigration();
-    const [{ restantes }] = await ds.query(
-      "SELECT count(*)::int AS restantes FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations'",
-    );
-    expect(restantes).toBe(0);
-
-    await ds.runMigrations();
-    await ejecutarSeeds(ds);
-
 describe("descuentos", () => {
   const insertar = (valores: {
     alcance: string;
@@ -466,6 +466,33 @@ describe("descuentos", () => {
     expect(total).toBe(0);
   });
 });
+
+describe("reversión de la migración", () => {
+  // Va al final: borra el esquema y lo deja listo otra vez.
+  it("se puede revertir y volver a aplicar", async () => {
+    // Una migración por vez, de la más nueva a la primera.
+    await ds.undoLastMigration();
+    expect(
+      await ds.query(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'pedido' AND column_name IN ('barrio', 'informacion_adicional')",
+      ),
+    ).toEqual([]);
+    await ds.undoLastMigration();
+    expect(await ds.query("SELECT to_regclass('descuento') AS tabla")).toEqual([{ tabla: null }]);
+    await ds.undoLastMigration();
+    expect(await ds.query("SELECT to_regclass('numero_pedido_seq') AS secuencia")).toEqual([
+      { secuencia: null },
+    ]);
+    await ds.undoLastMigration();
+    expect(await ds.query("SELECT to_regclass('sesion') AS tabla")).toEqual([{ tabla: null }]);
+    await ds.undoLastMigration();
+    const [{ restantes }] = await ds.query(
+      "SELECT count(*)::int AS restantes FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations'",
+    );
+    expect(restantes).toBe(0);
+
+    await ds.runMigrations();
+    await ejecutarSeeds(ds);
 
     expect(await ds.getRepository(Ciudad).count()).toBe(1122);
   });

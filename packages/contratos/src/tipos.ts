@@ -124,7 +124,12 @@ export interface Pedido {
   nombreComprador: string;
   /** Exactamente 10 dígitos (TBD-21). */
   telefonoComprador: string;
+  /** La calle y el número. */
   direccion: string;
+  /** Nulo en los pedidos antiguos, que lo llevaban dentro de la dirección. */
+  barrio: string | null;
+  /** Casa o apartamento, piso, color de la fachada; opcional. */
+  informacionAdicional: string | null;
   /** Evidencia de la autorización de datos personales, Ley 1581 de 2012. */
   fechaAutorizacionDatos: string;
   motivoCancelacion: string | null;

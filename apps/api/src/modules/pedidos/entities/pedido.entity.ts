@@ -66,8 +66,17 @@ export class Pedido {
   @Column({ type: "varchar", length: 10 })
   telefonoComprador: string;
 
+  /** La calle y el número. */
   @Column({ type: "varchar", length: 250 })
   direccion: string;
+
+  /** Nulo en los pedidos anteriores a que el barrio tuviera su propio campo. */
+  @Column({ type: "varchar", length: 100, nullable: true })
+  barrio: string | null;
+
+  /** Casa o apartamento, piso, color de la fachada; opcional. */
+  @Column({ type: "varchar", length: 250, nullable: true })
+  informacionAdicional: string | null;
 
   /** Evidencia de la autorización de datos personales, Ley 1581 de 2012 (REQ-PED-6). */
   @Column({ type: "timestamptz" })

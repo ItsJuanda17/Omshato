@@ -90,6 +90,8 @@ export class PedidosService {
         nombreComprador: datos.nombreComprador,
         telefonoComprador: datos.telefonoComprador,
         direccion: datos.direccion,
+        barrio: datos.barrio,
+        informacionAdicional: datos.informacionAdicional,
         // La hora la pone el servidor: es la evidencia de la autorización (Ley 1581, REQ-PED-6).
         fechaAutorizacionDatos: ahora,
         claveIdempotencia: datos.claveIdempotencia,

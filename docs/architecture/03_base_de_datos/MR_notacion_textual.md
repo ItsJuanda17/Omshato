@@ -18,7 +18,7 @@ imagen_reloj     (**id_imagen**, #id_reloj, archivo, orden, es_principal)
 historial_precio (**id_cambio**, #id_reloj, #id_administrador, precio_anterior, precio_nuevo, fecha_hora)
 pedido           (**id_pedido**, numero_pedido, #id_reloj, #id_estado, #id_ciudad, nombre_reloj,
                   precio_reloj, modo_reloj, nombre_comprador, telefono_comprador, direccion,
-                  fecha_autorizacion_datos, motivo_cancelacion?, clave_idempotencia?, fecha_creacion)
+                  barrio?, informacion_adicional?, fecha_autorizacion_datos, motivo_cancelacion?, clave_idempotencia?, fecha_creacion)
 historial_estado (**id_historial**, #id_pedido, #id_estado, #id_administrador?, fecha_hora)
 nota_pedido      (**id_nota**, #id_pedido, #id_administrador, texto, fecha_hora)
 enlace_contacto  (**id_enlace**, tipo, valor, activo)

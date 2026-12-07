@@ -125,6 +125,8 @@ CREATE TABLE pedido (
     nombre_comprador          VARCHAR(120) NOT NULL CHECK (btrim(nombre_comprador) <> ''),
     telefono_comprador        VARCHAR(10) NOT NULL CHECK (telefono_comprador ~ '^[0-9]{10}$'),  -- TBD-21
     direccion                 VARCHAR(250) NOT NULL CHECK (btrim(direccion) <> ''),
+    barrio                    VARCHAR(100) CHECK (barrio IS NULL OR btrim(barrio) <> ''),  -- nulo en pedidos antiguos
+    informacion_adicional     VARCHAR(250) CHECK (informacion_adicional IS NULL OR btrim(informacion_adicional) <> ''),
     -- Evidencia de la autorización de datos personales, Ley 1581 de 2012 (REQ-PED-6, SEI-5)
     fecha_autorizacion_datos  TIMESTAMPTZ NOT NULL,
     motivo_cancelacion        VARCHAR(250),                     -- obligatorio al cancelar (REQ-GPE-6)
