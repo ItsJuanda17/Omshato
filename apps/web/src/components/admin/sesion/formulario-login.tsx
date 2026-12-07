@@ -12,10 +12,20 @@ import { Input } from "@/components/ui/input";
 import { iniciarSesion } from "@/lib/api/auth";
 import { esquemaInicioSesion, type DatosInicioSesion } from "@/lib/validaciones/auth";
 
-export function FormularioLogin() {
+import { Turnstile } from "./turnstile";
+
+interface Props {
+  /** La clave pública de Turnstile. Sin ella (desarrollo) el formulario no pide el reto. */
+  claveTurnstile?: string;
+}
+
+export function FormularioLogin({ claveTurnstile }: Props) {
   const router = useRouter();
   const [errorSesion, setErrorSesion] = useState<string | null>(null);
   const [entrando, setEntrando] = useState(false);
+  const [tokenTurnstile, setTokenTurnstile] = useState<string | null>(null);
+  const [reinicioTurnstile, setReinicioTurnstile] = useState(0);
+  const faltaVerificacion = Boolean(claveTurnstile) && !tokenTurnstile;
 
   const {
     register,
@@ -29,16 +39,22 @@ export function FormularioLogin() {
   async function enviar(datos: DatosInicioSesion) {
     setErrorSesion(null);
     try {
-      const resultado = await iniciarSesion(datos);
+      const resultado = await iniciarSesion({
+        ...datos,
+        tokenTurnstile: tokenTurnstile ?? undefined,
+      });
       if (!resultado.ok) {
         // El mensaje es genérico: no dice cuál de los dos datos falló (REQ-AUT-3).
         setErrorSesion(resultado.mensaje);
+        // El token es de un solo uso: tras un intento, haya fallado o no, hay que pedir otro.
+        setReinicioTurnstile((n) => n + 1);
         return;
       }
       setEntrando(true);
       router.replace("/admin/pedidos");
     } catch {
       setErrorSesion("No pudimos iniciar sesión. Inténtalo de nuevo.");
+      setReinicioTurnstile((n) => n + 1);
     }
   }
 
@@ -78,7 +94,19 @@ export function FormularioLogin() {
         )}
       </Campo>
 
-      <Button type="submit" disabled={isSubmitting || entrando} className="w-full">
+      {claveTurnstile && (
+        <Turnstile
+          claveSitio={claveTurnstile}
+          alCambiar={setTokenTurnstile}
+          reinicio={reinicioTurnstile}
+        />
+      )}
+
+      <Button
+        type="submit"
+        disabled={isSubmitting || entrando || faltaVerificacion}
+        className="w-full"
+      >
         {isSubmitting || entrando ? "Entrando…" : "Ingresar al panel"}
       </Button>
     </form>

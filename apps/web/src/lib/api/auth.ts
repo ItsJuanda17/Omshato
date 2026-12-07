@@ -19,17 +19,33 @@ const MENSAJE_GENERICO = "Correo o contraseña incorrectos";
 export async function iniciarSesion(datos: {
   correo: string;
   contrasena: string;
+  /** El token del reto de Turnstile, si el sitio lo pide. */
+  tokenTurnstile?: string;
 }): Promise<ResultadoInicioSesion> {
   const validacion = esquemaInicioSesion.safeParse(datos);
   if (!validacion.success) return { ok: false, mensaje: MENSAJE_GENERICO };
 
   const respuesta = await llamarApi("/auth/login", {
     metodo: "POST",
-    cuerpo: validacion.data,
+    cuerpo: {
+      ...validacion.data,
+      // Un token opaco que solo se reenvía: el API lo comprueba con Cloudflare.
+      tokenTurnstile: typeof datos.tokenTurnstile === "string" ? datos.tokenTurnstile : undefined,
+    },
     reenviarIp: true,
   });
 
   if (!respuesta.ok) {
+    if (respuesta.error.codigo === "CAPTCHA_INVALIDO") {
+      return { ok: false, mensaje: respuesta.error.mensaje };
+    }
+    if (respuesta.error.codigo === "CAPTCHA_NO_DISPONIBLE") {
+      return {
+        ok: false,
+        mensaje:
+          "No pudimos hacer la comprobación de seguridad en este momento. Inténtalo de nuevo en unos minutos.",
+      };
+    }
     // El bloqueo y el límite de solicitudes traen un texto que explica cuánto esperar.
     if (respuesta.estado === 429) return { ok: false, mensaje: respuesta.error.mensaje };
     if (respuesta.estado === 401) return { ok: false, mensaje: MENSAJE_GENERICO };

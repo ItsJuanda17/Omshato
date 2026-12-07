@@ -29,7 +29,8 @@ export default async function PaginaLogin() {
           <Logo variante="vertical" />
           <p className="etiqueta">Panel de administración</p>
         </div>
-        <FormularioLogin />
+        {/* Se lee aquí, en el servidor y al momento de la solicitud: la clave del sitio es pública. */}
+        <FormularioLogin claveTurnstile={process.env.TURNSTILE_SITE_KEY || undefined} />
       </div>
     </main>
   );

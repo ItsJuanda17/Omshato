@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 
+import { CaptchaModule } from "../../common/captcha/captcha.module.js";
 import type { Env } from "../../config/env.schema.js";
 import { AlmacenSesiones } from "./almacen-sesiones.js";
 import { AuthController } from "./auth.controller.js";
@@ -18,6 +19,7 @@ import { SesionAdministrador } from "./sesion-administrador.js";
  */
 @Module({
   imports: [
+    CaptchaModule,
     TypeOrmModule.forFeature([Administrador, Sesion]),
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],

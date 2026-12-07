@@ -1,6 +1,7 @@
 import { CurrentUser, Public, SignInService } from "@nestjs/authentication";
-import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Ip, Post } from "@nestjs/common";
 
+import { TurnstileService } from "../../common/captcha/turnstile.service.js";
 import { LimitarSolicitudes } from "../../common/decorators/limitar-solicitudes.decorator.js";
 import type { AdministradorActual } from "./administrador-actual.js";
 import {
@@ -20,14 +21,22 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly inicioSesion: SignInService,
+    private readonly turnstile: TurnstileService,
   ) {}
 
-  /** Crea la sesión y la deja en una cookie `HttpOnly`: el front nunca ve el token. */
+  /**
+   * Crea la sesión y la deja en una cookie `HttpOnly`: el front nunca ve el token. Primero
+   * comprueba que quien llama es una persona, así un bot no gasta intentos de la cuenta.
+   */
   @Public()
   @Post("login")
   @LimitarSolicitudes(10, 15)
   @HttpCode(200)
-  async iniciarSesion(@Body({ schema: esquemaInicioSesion }) datos: InicioSesion) {
+  async iniciarSesion(
+    @Body({ schema: esquemaInicioSesion }) datos: InicioSesion,
+    @Ip() ip: string,
+  ) {
+    await this.turnstile.verificar(datos.tokenTurnstile, ip);
     const administrador = await this.auth.verificarCredenciales(datos.correo, datos.contrasena);
     await this.inicioSesion.signIn(String(administrador.id), { method: "password" });
     return { administrador };
