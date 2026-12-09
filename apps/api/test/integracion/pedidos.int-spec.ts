@@ -54,7 +54,9 @@ function datosPedido(idReloj: number, cambios: Record<string, unknown> = {}) {
     nombreComprador: "Ana María Pérez",
     telefonoComprador: "3001234567",
     idCiudad: 5001,
-    direccion: "Calle 10 # 20-30, apto 301",
+    direccion: "Calle 10 # 20-30",
+    barrio: "Laureles",
+    informacionAdicional: "Apartamento 301, torre 2, puerta blanca",
     aceptaPolitica: true,
     claveIdempotencia: randomUUID(),
     ...cambios,
@@ -89,7 +91,9 @@ describe("hacer un pedido sin registro (CU-04)", () => {
       modoReloj: "DISPONIBLE",
       nombreComprador: "Ana María Pérez",
       telefonoComprador: "3001234567",
-      direccion: "Calle 10 # 20-30, apto 301",
+      direccion: "Calle 10 # 20-30",
+      barrio: "Laureles",
+      informacionAdicional: "Apartamento 301, torre 2, puerta blanca",
       motivoCancelacion: null,
       departamento: { id: 5, nombre: "Antioquia" },
       ciudad: { id: 5001, idDepartamento: 5, nombre: "Medellín" },
@@ -242,7 +246,14 @@ describe("rechazos al hacer un pedido", () => {
     ["con un teléfono con letras", { telefonoComprador: "300123456a" }, "telefonoComprador"],
     ["con un teléfono con espacios", { telefonoComprador: "300 123 4567" }, "telefonoComprador"],
     ["sin dirección", { direccion: "" }, "direccion"],
-    ["con una dirección de más de 250 caracteres", { direccion: "x".repeat(251) }, "direccion"],
+    ["con una dirección de más de 150 caracteres", { direccion: "x".repeat(151) }, "direccion"],
+    ["sin barrio", { barrio: "" }, "barrio"],
+    ["con un barrio de más de 100 caracteres", { barrio: "x".repeat(101) }, "barrio"],
+    [
+      "con información adicional de más de 250 caracteres",
+      { informacionAdicional: "x".repeat(251) },
+      "informacionAdicional",
+    ],
     ["con una clave de envío corta", { claveIdempotencia: "corta" }, "claveIdempotencia"],
   ])("rechaza un pedido %s", async (_caso, cambios, campo) => {
     const reloj = await crearReloj();
@@ -254,6 +265,35 @@ describe("rechazos al hacer un pedido", () => {
 
     expect(respuesta.body.codigo).toBe("DATOS_INVALIDOS");
     expect(respuesta.body.detalles.map((d: { campo: string }) => d.campo)).toContain(campo);
+  });
+});
+
+describe("dirección de entrega: dirección, barrio e información adicional", () => {
+  it("la información adicional es opcional: ausente o en blanco queda como nula", async () => {
+    const reloj = await crearReloj();
+
+    const sin = await hacerPedido(reloj.id, { informacionAdicional: undefined });
+    const enBlanco = await hacerPedido(reloj.id, { informacionAdicional: "   " });
+
+    expect(sin).toMatchObject({ barrio: "Laureles", informacionAdicional: null });
+    expect(enBlanco).toMatchObject({ barrio: "Laureles", informacionAdicional: null });
+  });
+
+  it("el panel ve los tres datos por separado", async () => {
+    const reloj = await crearReloj();
+    const { id } = await hacerPedido(reloj.id, {
+      direccion: "Cra 49A # 48-87",
+      barrio: "Ciudad Córdoba",
+      informacionAdicional: "Casa, piso 03, de color blanco",
+    });
+
+    const detalle = await http().get(`/api/admin/pedidos/${id}`).set("Cookie", cookie).expect(200);
+
+    expect(detalle.body).toMatchObject({
+      direccion: "Cra 49A # 48-87",
+      barrio: "Ciudad Córdoba",
+      informacionAdicional: "Casa, piso 03, de color blanco",
+    });
   });
 });
 

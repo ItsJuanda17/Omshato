@@ -1,5 +1,7 @@
 import {
+  barrioEntrega,
   direccionEntrega,
+  informacionAdicionalEntrega,
   MENSAJE_ACEPTAR_POLITICA,
   motivoCancelacion,
   nombreComprador,
@@ -18,9 +20,11 @@ import { z } from "zod";
 export const esquemaFormularioPedido = z.object({
   nombre: nombreComprador,
   telefono: telefonoComprador,
-  departamento: z.string().min(1, "Elige un departamento."),
-  ciudad: z.string().min(1, "Elige una ciudad."),
+  departamento: z.string().min(1, "Elige un departamento de la lista."),
+  ciudad: z.string().min(1, "Elige una ciudad de la lista."),
   direccion: direccionEntrega,
+  barrio: barrioEntrega,
+  informacionAdicional: informacionAdicionalEntrega,
   // El checkbox entrega un booleano; el API exige que sea verdadero.
   aceptaPolitica: z.boolean().refine((valor) => valor, MENSAJE_ACEPTAR_POLITICA),
 });

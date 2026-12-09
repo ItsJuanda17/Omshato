@@ -2,9 +2,22 @@ import type { ModoReloj, RelojResumen } from "@/lib/api/tipos";
 import { normalizar, slugificar } from "@/lib/formato";
 
 /**
- * Filtros del catálogo. Viven en la URL (?q=&marca=&disponibilidad=&min=&max=),
+ * Filtros del catálogo. Viven en la URL (?q=&marca=&disponibilidad=&min=&max=&orden=),
  * así se pueden compartir y la navegación "Bajo pedido" del encabezado funciona.
  */
+
+/** Cómo se ordena la lista: "recientes" es el orden en que la entrega el API (lo último primero). */
+export type OrdenCatalogo = "recientes" | "precio-asc" | "precio-desc";
+
+export const ORDEN_POR_DEFECTO: OrdenCatalogo = "recientes";
+
+export const etiquetasOrden: Record<OrdenCatalogo, string> = {
+  recientes: "Más recientes",
+  "precio-asc": "Menor precio",
+  "precio-desc": "Mayor precio",
+};
+
+const ordenesValidos = new Set<string>(Object.keys(etiquetasOrden));
 export interface FiltrosCatalogo {
   busqueda: string;
   /** Marca como segmento de URL, por ejemplo "orient-star". */
@@ -12,6 +25,7 @@ export interface FiltrosCatalogo {
   modo: ModoReloj | null;
   precioMin: number | null;
   precioMax: number | null;
+  orden: OrdenCatalogo;
 }
 
 export const filtrosVacios: FiltrosCatalogo = {
@@ -20,6 +34,7 @@ export const filtrosVacios: FiltrosCatalogo = {
   modo: null,
   precioMin: null,
   precioMax: null,
+  orden: ORDEN_POR_DEFECTO,
 };
 
 const modosPorUrl: Record<string, ModoReloj> = {
@@ -52,6 +67,10 @@ export function leerFiltros(params: Pick<URLSearchParams, "get">): FiltrosCatalo
     // REQ-FIL-5: con un rango invertido no se aplica el filtro de precio.
     precioMin: rangoValido ? precioMin : null,
     precioMax: rangoValido ? precioMax : null,
+    // Un valor que no existe (alguien editó la URL) cae en el orden por defecto.
+    orden: ordenesValidos.has(params.get("orden") ?? "")
+      ? (params.get("orden") as OrdenCatalogo)
+      : ORDEN_POR_DEFECTO,
   };
 }
 
@@ -63,6 +82,7 @@ export function escribirFiltros(filtros: FiltrosCatalogo) {
   if (filtros.modo) params.set("disponibilidad", urlPorModo[filtros.modo]);
   if (filtros.precioMin !== null) params.set("min", String(filtros.precioMin));
   if (filtros.precioMax !== null) params.set("max", String(filtros.precioMax));
+  if (filtros.orden !== ORDEN_POR_DEFECTO) params.set("orden", filtros.orden);
   return params.toString();
 }
 
@@ -80,8 +100,8 @@ export function filtrarRelojes(relojes: RelojResumen[], filtros: FiltrosCatalogo
   return relojes.filter((reloj) => {
     if (filtros.marca && slugificar(reloj.marca.nombre) !== filtros.marca) return false;
     if (filtros.modo && reloj.modo !== filtros.modo) return false;
-    if (filtros.precioMin !== null && reloj.precioCop < filtros.precioMin) return false;
-    if (filtros.precioMax !== null && reloj.precioCop > filtros.precioMax) return false;
+    if (filtros.precioMin !== null && reloj.precioFinalCop < filtros.precioMin) return false;
+    if (filtros.precioMax !== null && reloj.precioFinalCop > filtros.precioMax) return false;
     if (busqueda && !normalizar(`${reloj.marca.nombre} ${reloj.nombre}`).includes(busqueda)) {
       return false;
     }
@@ -89,6 +109,16 @@ export function filtrarRelojes(relojes: RelojResumen[], filtros: FiltrosCatalogo
   });
 }
 
+/** Ordena sin tocar la lista original. A igual precio se conserva el orden en que llegaron. */
+export function ordenarRelojes(relojes: RelojResumen[], orden: OrdenCatalogo) {
+  if (orden === "precio-asc")
+    return relojes.toSorted((a, b) => a.precioFinalCop - b.precioFinalCop);
+  if (orden === "precio-desc")
+    return relojes.toSorted((a, b) => b.precioFinalCop - a.precioFinalCop);
+  return relojes;
+}
+
+/** Si hay algo que limpiar. El orden no cuenta: elegir cómo ver la lista no la filtra. */
 export function hayFiltros(filtros: FiltrosCatalogo) {
-  return escribirFiltros(filtros) !== "";
+  return escribirFiltros({ ...filtros, orden: ORDEN_POR_DEFECTO }) !== "";
 }

@@ -10,8 +10,12 @@ import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
+import { TurnstileService } from "../../common/captcha/turnstile.service.js";
 import type { Env } from "../../config/env.schema.js";
+import { type ContextoAcceso, AccesosService } from "./accesos.service.js";
 import type { AdministradorActual } from "./administrador-actual.js";
+import { AlertasSeguridadService } from "./alertas-seguridad.service.js";
+import type { InicioSesion } from "./auth.schemas.js";
 import { Administrador } from "./entities/administrador.entity.js";
 
 const MS_POR_MINUTO = 60_000;
@@ -36,6 +40,9 @@ export class AuthService {
     private readonly hasher: PasswordHasher,
     private readonly sesiones: SessionService,
     private readonly inicioSesion: SignInService,
+    private readonly turnstile: TurnstileService,
+    private readonly accesos: AccesosService,
+    private readonly alertas: AlertasSeguridadService,
     config: ConfigService<Env, true>,
   ) {
     this.maxIntentos = config.get("AUTH_MAX_INTENTOS", { infer: true });
@@ -43,24 +50,74 @@ export class AuthService {
   }
 
   /**
+   * Inicia la sesión del administrador. Primero comprueba que quien llama es una persona
+   * (Turnstile), así un bot no gasta intentos de la cuenta; luego las credenciales; y deja
+   * constancia del acceso. Si la cuenta entra desde una IP donde no había entrado, le avisa por correo.
+   */
+  async iniciarSesion(datos: InicioSesion, contexto: ContextoAcceso) {
+    await this.turnstile.verificar(datos.tokenTurnstile, contexto.ip);
+    const administrador = await this.verificarCredenciales(
+      datos.correo,
+      datos.contrasena,
+      contexto,
+    );
+
+    // Se mira antes de anotar este acceso: si no, siempre habría entrado ya desde esa IP.
+    const desdeLugarNuevo = await this.accesos.esIpNueva(administrador.id, contexto.ip);
+    await this.inicioSesion.signIn(String(administrador.id), { method: "password" });
+    await this.accesos.registrar({
+      idAdministrador: administrador.id,
+      resultado: "EXITOSO",
+      ...contexto,
+    });
+    if (desdeLugarNuevo) {
+      void this.alertas.accesoDesdeLugarNuevo(administrador, contexto);
+    }
+    void this.accesos.limpiarAntiguos();
+    return administrador;
+  }
+
+  /** Los últimos intentos de inicio de sesión sobre esta cuenta (para que vea si alguien probó entrar). */
+  accesosRecientes(idAdministrador: number) {
+    return this.accesos.recientes(idAdministrador);
+  }
+
+  /**
    * Comprueba correo y contraseña. Un correo desconocido y una contraseña
    * equivocada dan la misma respuesta y tardan lo mismo (REQ-AUT-3). Tras
    * `AUTH_MAX_INTENTOS` fallos seguidos la cuenta se bloquea `AUTH_BLOQUEO_MINUTOS` (REQ-AUT-4).
    */
-  async verificarCredenciales(correo: string, contrasena: string) {
+  async verificarCredenciales(correo: string, contrasena: string, contexto: ContextoAcceso = {}) {
     const administrador = await this.administradores.findOneBy({
       correo: normalizarCorreo(correo),
     });
 
     if (administrador) {
-      this.rechazarSiEstaBloqueada(administrador);
+      try {
+        this.rechazarSiEstaBloqueada(administrador);
+      } catch (error) {
+        await this.accesos.registrar({
+          idAdministrador: administrador.id,
+          resultado: "BLOQUEADA",
+          ...contexto,
+        });
+        throw error;
+      }
     }
 
     // Con una cuenta inexistente `verify` compara contra un hash de relleno: tarda lo mismo.
     const esValida = await this.hasher.verify(contrasena, administrador?.contrasenaHash);
     if (!administrador || !esValida) {
       if (administrador) {
-        await this.registrarFallo(administrador.id);
+        const seBloqueo = await this.registrarFallo(administrador.id);
+        await this.accesos.registrar({
+          idAdministrador: administrador.id,
+          resultado: "CREDENCIALES",
+          ...contexto,
+        });
+        if (seBloqueo) {
+          void this.alertas.cuentaBloqueada(administrador, contexto, this.minutosBloqueo);
+        }
       }
       throw new UnauthorizedException("Correo o contraseña incorrectos.", {
         errorCode: "CREDENCIALES_INVALIDAS",
@@ -116,37 +173,37 @@ export class AuthService {
 
   /**
    * Suma un intento fallido. Bloquea la fila mientras cuenta para que cinco intentos
-   * simultáneos no se cuenten como uno solo. Si el bloqueo anterior ya venció, el conteo
+   * simultáneos no se cuenten como uno solo. Devuelve si este fallo fue el que bloqueó la cuenta.
+   * Si el bloqueo anterior ya venció, el conteo
    * empieza de cero: de lo contrario el primer fallo después de esperar bloquearía otra vez.
    */
   private async registrarFallo(idAdministrador: number) {
-    await this.administradores.manager.transaction(async (manager) => {
+    return this.administradores.manager.transaction(async (manager) => {
       const administrador = await manager.findOne(Administrador, {
         where: { id: idAdministrador },
         lock: { mode: "pessimistic_write" },
       });
       if (!administrador) {
-        return;
+        return false;
       }
 
       const ahora = Date.now();
       const bloqueo = administrador.bloqueadoHasta?.getTime();
       if (bloqueo !== undefined && bloqueo > ahora) {
-        return; // Ya está bloqueada: otra solicitud llegó primero.
+        return false; // Ya está bloqueada: otra solicitud llegó primero.
       }
 
       const intentos = (bloqueo === undefined ? administrador.intentosFallidos : 0) + 1;
+      const seBloquea = intentos >= this.maxIntentos;
       await manager.update(
         Administrador,
         { id: idAdministrador },
         {
           intentosFallidos: intentos,
-          bloqueadoHasta:
-            intentos >= this.maxIntentos
-              ? new Date(ahora + this.minutosBloqueo * MS_POR_MINUTO)
-              : null,
+          bloqueadoHasta: seBloquea ? new Date(ahora + this.minutosBloqueo * MS_POR_MINUTO) : null,
         },
       );
+      return seBloquea;
     });
   }
 

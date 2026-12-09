@@ -71,16 +71,18 @@ function datosPedido(reloj: Reloj, cambios: Partial<Pedido> = {}): Partial<Pedid
 }
 
 describe("migración y seeds", () => {
-  it("crea las 12 tablas del modelo y la de sesiones", async () => {
+  it("crea las tablas del modelo, la de sesiones, la de descuentos, la de accesos y la de recuperación", async () => {
     const filas: { tablename: string }[] = await ds.query(
       "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations'",
     );
 
     expect(filas.map((f) => f.tablename).sort()).toEqual(
       [
+        "acceso_administrador",
         "administrador",
         "ciudad",
         "departamento",
+        "descuento",
         "enlace_contacto",
         "estado_pedido",
         "historial_estado",
@@ -89,6 +91,7 @@ describe("migración y seeds", () => {
         "marca",
         "nota_pedido",
         "pedido",
+        "recuperacion_contrasena",
         "reloj",
         "sesion",
       ].sort(),
@@ -220,6 +223,25 @@ describe("reglas del esquema", () => {
 
     expect(await sinNombre).toBe(ERROR_PG.restriccion);
     expect(await sinDireccion).toBe(ERROR_PG.restriccion);
+  });
+
+  it("el barrio y la información adicional son opcionales, pero no pueden quedar en blanco", async () => {
+    const reloj = await crearReloj();
+    const pedidos = ds.getRepository(Pedido);
+
+    const antiguo = codigoDeError(pedidos.save(datosPedido(reloj)));
+    const barrioVacio = codigoDeError(pedidos.save(datosPedido(reloj, { barrio: "  " })));
+    const infoVacia = codigoDeError(pedidos.save(datosPedido(reloj, { informacionAdicional: "" })));
+    const completo = codigoDeError(
+      pedidos.save(
+        datosPedido(reloj, { barrio: "Laureles", informacionAdicional: "Casa, piso 03" }),
+      ),
+    );
+
+    expect(await antiguo).toBeUndefined();
+    expect(await barrioVacio).toBe(ERROR_PG.restriccion);
+    expect(await infoVacia).toBe(ERROR_PG.restriccion);
+    expect(await completo).toBeUndefined();
   });
 
   it("no permite eliminar un reloj que tiene pedidos (RN-8)", async () => {
@@ -369,10 +391,104 @@ describe("entidades", () => {
   });
 });
 
+describe("descuentos", () => {
+  const insertar = (valores: {
+    alcance: string;
+    idMarca?: number | null;
+    idReloj?: number | null;
+    porcentaje: number;
+  }) =>
+    ds.query(
+      "INSERT INTO descuento (alcance, id_marca, id_reloj, porcentaje) VALUES ($1, $2, $3, $4)",
+      [valores.alcance, valores.idMarca ?? null, valores.idReloj ?? null, valores.porcentaje],
+    );
+
+  afterEach(async () => {
+    await ds.query("DELETE FROM descuento");
+  });
+
+  it("acepta un descuento de cada alcance", async () => {
+    const reloj = await crearReloj();
+
+    await insertar({ alcance: "RELOJ", idReloj: reloj.id, porcentaje: 10 });
+    await insertar({ alcance: "MARCA", idMarca: reloj.idMarca, porcentaje: 20 });
+    await insertar({ alcance: "CATALOGO", porcentaje: 30 });
+
+    const [{ total }] = await ds.query("SELECT count(*)::int AS total FROM descuento");
+    expect(total).toBe(3);
+  });
+
+  it.each([0, 91, 100, -1])("rechaza el porcentaje %i", async (porcentaje) => {
+    expect(await codigoDeError(insertar({ alcance: "CATALOGO", porcentaje }))).toBe(
+      ERROR_PG.restriccion,
+    );
+  });
+
+  it("cada alcance exige su referencia y solo esa", async () => {
+    const reloj = await crearReloj();
+    const casos = [
+      { alcance: "RELOJ", idReloj: null, idMarca: null },
+      { alcance: "RELOJ", idReloj: reloj.id, idMarca: reloj.idMarca },
+      { alcance: "MARCA", idReloj: null, idMarca: null },
+      { alcance: "MARCA", idReloj: reloj.id, idMarca: reloj.idMarca },
+      { alcance: "CATALOGO", idReloj: reloj.id, idMarca: null },
+      { alcance: "CATALOGO", idReloj: null, idMarca: reloj.idMarca },
+      { alcance: "OTRO", idReloj: null, idMarca: null },
+    ];
+
+    for (const caso of casos) {
+      const codigo = await codigoDeError(insertar({ ...caso, porcentaje: 10 }));
+      expect(codigo, JSON.stringify(caso)).toBe(ERROR_PG.restriccion);
+    }
+  });
+
+  it("no deja dos descuentos para el mismo reloj, la misma marca ni el catálogo", async () => {
+    const reloj = await crearReloj();
+    await insertar({ alcance: "RELOJ", idReloj: reloj.id, porcentaje: 10 });
+    await insertar({ alcance: "MARCA", idMarca: reloj.idMarca, porcentaje: 10 });
+    await insertar({ alcance: "CATALOGO", porcentaje: 10 });
+
+    for (const repetido of [
+      { alcance: "RELOJ", idReloj: reloj.id },
+      { alcance: "MARCA", idMarca: reloj.idMarca },
+      { alcance: "CATALOGO" },
+    ]) {
+      const codigo = await codigoDeError(insertar({ ...repetido, porcentaje: 15 }));
+      expect(codigo, JSON.stringify(repetido)).toBe(ERROR_PG.duplicado);
+    }
+  });
+
+  it("el descuento de un reloj se borra con el reloj", async () => {
+    const reloj = await crearReloj();
+    await insertar({ alcance: "RELOJ", idReloj: reloj.id, porcentaje: 10 });
+
+    await ds.getRepository(Reloj).delete(reloj.id);
+
+    const [{ total }] = await ds.query("SELECT count(*)::int AS total FROM descuento");
+    expect(total).toBe(0);
+  });
+});
+
 describe("reversión de la migración", () => {
   // Va al final: borra el esquema y lo deja listo otra vez.
   it("se puede revertir y volver a aplicar", async () => {
     // Una migración por vez, de la más nueva a la primera.
+    await ds.undoLastMigration();
+    expect(await ds.query("SELECT to_regclass('recuperacion_contrasena') AS tabla")).toEqual([
+      { tabla: null },
+    ]);
+    await ds.undoLastMigration();
+    expect(await ds.query("SELECT to_regclass('acceso_administrador') AS tabla")).toEqual([
+      { tabla: null },
+    ]);
+    await ds.undoLastMigration();
+    expect(
+      await ds.query(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'pedido' AND column_name IN ('barrio', 'informacion_adicional')",
+      ),
+    ).toEqual([]);
+    await ds.undoLastMigration();
+    expect(await ds.query("SELECT to_regclass('descuento') AS tabla")).toEqual([{ tabla: null }]);
     await ds.undoLastMigration();
     expect(await ds.query("SELECT to_regclass('numero_pedido_seq') AS secuencia")).toEqual([
       { secuencia: null },

@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 
 import { FormularioCambioContrasena } from "@/components/admin/sesion/formulario-cambio-contrasena";
+import { ListaAccesos } from "@/components/admin/sesion/lista-accesos";
+import { leerAccesosRecientes } from "@/lib/api/accesos";
 import { requerirSesion } from "@/lib/auth/sesion";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
 
 export default async function PaginaCuenta() {
   const sesion = await requerirSesion();
+  const accesos = await leerAccesosRecientes();
 
   return (
     <div className="max-w-xl space-y-10">
@@ -19,6 +22,7 @@ export default async function PaginaCuenta() {
         </p>
       </header>
       <FormularioCambioContrasena />
+      <ListaAccesos accesos={accesos} />
     </div>
   );
 }

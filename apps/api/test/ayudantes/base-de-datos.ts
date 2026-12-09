@@ -2,6 +2,8 @@ import { DataSource } from "typeorm";
 
 import { opcionesBase } from "../../src/database/opciones.js";
 import { ejecutarSeeds } from "../../src/database/seeds/ejecutar-seeds.js";
+import { AccesoAdministrador } from "../../src/modules/auth/entities/acceso-administrador.entity.js";
+import { RecuperacionContrasena } from "../../src/modules/auth/entities/recuperacion-contrasena.entity.js";
 import { Administrador } from "../../src/modules/auth/entities/administrador.entity.js";
 import { Sesion } from "../../src/modules/auth/entities/sesion.entity.js";
 import { HistorialPrecio } from "../../src/modules/catalogo/entities/historial-precio.entity.js";
@@ -19,6 +21,8 @@ import { Departamento } from "../../src/modules/ubicaciones/entities/departament
 export const ENTIDADES = [
   Administrador,
   Sesion,
+  AccesoAdministrador,
+  RecuperacionContrasena,
   Marca,
   Reloj,
   ImagenReloj,

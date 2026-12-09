@@ -5,6 +5,8 @@
  * Las fechas viajan como texto ISO 8601, que es lo que devolverá la API real.
  */
 
+import type { DescuentoAplicado } from "./descuentos.js";
+
 /** RN-1: un reloj está en exactamente uno de dos modos. */
 export const MODOS_RELOJ = ["DISPONIBLE", "BAJO_PEDIDO"] as const;
 export type ModoReloj = (typeof MODOS_RELOJ)[number];
@@ -29,8 +31,12 @@ export interface Reloj {
   nombre: string;
   /** Texto libre. Los valores posibles están por definir (TBD-5). */
   genero: string;
-  /** Entero positivo en pesos colombianos. */
+  /** El precio base: entero positivo en pesos colombianos, sin descuento. */
   precioCop: number;
+  /** Lo que se paga: el precio base con el descuento aplicado. Igual al base si no hay. */
+  precioFinalCop: number;
+  /** El descuento vigente y de dónde viene; nulo si el reloj no tiene. */
+  descuento: DescuentoAplicado | null;
   /** Unidades en mano. Nulo cuando el reloj es Bajo pedido (TBD-2). */
   cantidad: number | null;
   garantia: string;
@@ -59,6 +65,8 @@ export interface RelojResumen {
   marca: Marca;
   nombre: string;
   precioCop: number;
+  precioFinalCop: number;
+  descuento: DescuentoAplicado | null;
   modo: ModoReloj;
   urlAmigable: string;
   imagenPrincipal: ImagenReloj;
@@ -106,14 +114,22 @@ export interface Pedido {
   estado: EstadoPedido;
   departamento: Departamento;
   ciudad: Ciudad;
-  /** Copia del reloj al momento de la compra: no cambia si luego se edita (RN-7). */
+  /**
+   * Copia del reloj al momento de la compra: no cambia si luego se edita (RN-7). El precio ya
+   * lleva el descuento que había en ese momento; si después cambia o se quita, este no se mueve.
+   */
   nombreReloj: string;
   precioReloj: number;
   modoReloj: ModoReloj;
   nombreComprador: string;
   /** Exactamente 10 dígitos (TBD-21). */
   telefonoComprador: string;
+  /** La calle y el número. */
   direccion: string;
+  /** Nulo en los pedidos antiguos, que lo llevaban dentro de la dirección. */
+  barrio: string | null;
+  /** Casa o apartamento, piso, color de la fachada; opcional. */
+  informacionAdicional: string | null;
   /** Evidencia de la autorización de datos personales, Ley 1581 de 2012. */
   fechaAutorizacionDatos: string;
   motivoCancelacion: string | null;
@@ -169,4 +185,14 @@ export interface ErrorApi {
   detalles?: { campo: string; mensaje: string }[];
   ruta: string;
   fecha: string;
+}
+
+/** El resumen de pedidos del panel: para el contador del menú y las tarjetas de la lista. */
+export interface ResumenPedidos {
+  /** Cuántos pedidos hay en cada estado. */
+  porEstado: Record<EstadoPedido, number>;
+  /** Los que esperan que el vendedor los atienda: recibidos y por conseguir con proveedor. */
+  porAtender: number;
+  /** Los creados en el mes en curso (hora de Colombia), sin contar los cancelados. */
+  mes: { pedidos: number; valorCop: number };
 }

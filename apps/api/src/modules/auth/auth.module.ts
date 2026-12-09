@@ -3,22 +3,29 @@ import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 
+import { CaptchaModule } from "../../common/captcha/captcha.module.js";
 import type { Env } from "../../config/env.schema.js";
+import { AccesosService } from "./accesos.service.js";
+import { AlertasSeguridadService } from "./alertas-seguridad.service.js";
 import { AlmacenSesiones } from "./almacen-sesiones.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
+import { AccesoAdministrador } from "./entities/acceso-administrador.entity.js";
 import { Administrador } from "./entities/administrador.entity.js";
+import { RecuperacionContrasena } from "./entities/recuperacion-contrasena.entity.js";
 import { Sesion } from "./entities/sesion.entity.js";
+import { RecuperacionService } from "./recuperacion.service.js";
 import { SesionAdministrador } from "./sesion-administrador.js";
 
 /**
- * Inicio de sesión, sesión del administrador, bloqueo por intentos y cambio de
- * contraseña. `AuthenticationModule` registra un guard global: toda ruta exige
+ * Inicio de sesión, sesión del administrador, bloqueo por intentos, registro de accesos con
+ * alertas por correo y cambio de contraseña. `AuthenticationModule` registra un guard global: toda ruta exige
  * sesión salvo las que llevan `@Public()`.
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Administrador, Sesion]),
+    CaptchaModule,
+    TypeOrmModule.forFeature([Administrador, Sesion, AccesoAdministrador, RecuperacionContrasena]),
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
@@ -32,6 +39,13 @@ import { SesionAdministrador } from "./sesion-administrador.js";
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AlmacenSesiones, SesionAdministrador],
+  providers: [
+    AuthService,
+    AccesosService,
+    AlertasSeguridadService,
+    RecuperacionService,
+    AlmacenSesiones,
+    SesionAdministrador,
+  ],
 })
 export class AuthModule {}

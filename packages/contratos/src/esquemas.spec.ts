@@ -57,12 +57,41 @@ describe("esquemaNuevoPedido", () => {
     telefonoComprador: "3001234567",
     idCiudad: 5001,
     direccion: "Calle 1 # 2-3",
+    barrio: "Ciudad Córdoba",
     aceptaPolitica: true,
     claveIdempotencia: "clave-de-prueba-001",
   };
 
   it("acepta un pedido completo", () => {
     expect(esquemaNuevoPedido.safeParse(pedido).success).toBe(true);
+  });
+
+  it("la información adicional es opcional y vacía queda como nula", () => {
+    for (const informacionAdicional of [undefined, null, "", "   "]) {
+      const resultado = esquemaNuevoPedido.parse({ ...pedido, informacionAdicional });
+      expect(resultado.informacionAdicional).toBeNull();
+    }
+    const con = esquemaNuevoPedido.parse({
+      ...pedido,
+      informacionAdicional: "  Casa, piso 03, de color blanco ",
+    });
+    expect(con.informacionAdicional).toBe("Casa, piso 03, de color blanco");
+  });
+
+  it.each([
+    ["sin barrio", { barrio: undefined }, "barrio"],
+    ["con el barrio en blanco", { barrio: "  " }, "barrio"],
+    ["con un barrio de más de 100 caracteres", { barrio: "x".repeat(101) }, "barrio"],
+    ["con una dirección de más de 150 caracteres", { direccion: "x".repeat(151) }, "direccion"],
+    [
+      "con información adicional de más de 250 caracteres",
+      { informacionAdicional: "x".repeat(251) },
+      "informacionAdicional",
+    ],
+  ])("rechaza un pedido %s", (_caso, cambio, campo) => {
+    const resultado = esquemaNuevoPedido.safeParse({ ...pedido, ...cambio });
+    expect(resultado.success).toBe(false);
+    expect(resultado.error?.issues[0]?.path).toEqual([campo]);
   });
 
   it.each([

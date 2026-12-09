@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { urlFoto } from "@/lib/relojes/fotos";
 import { InsigniaModo } from "@/components/relojes/insignia-modo";
-import { Precio } from "@/components/relojes/precio";
+import { PrecioReloj } from "@/components/relojes/precio-reloj";
 import type { RelojResumen } from "@/lib/api/tipos";
 
 /** Tarjeta del catálogo (REQ-CAT-2). Toda la tarjeta es un enlace a la ficha. */
@@ -36,8 +36,8 @@ export function TarjetaReloj({
           <p className="etiqueta">{reloj.marca.nombre}</p>
           <h3 className="text-body-md font-medium text-tinta md:text-title-lg">{reloj.nombre}</h3>
         </div>
-        <Precio
-          valor={reloj.precioCop}
+        <PrecioReloj
+          reloj={reloj}
           className="mt-auto pt-2 text-body-md text-tinta md:text-title-lg"
         />
       </div>

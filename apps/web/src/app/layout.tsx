@@ -56,6 +56,16 @@ export default function LayoutRaiz({ children }: { children: React.ReactNode }) 
         >
           Saltar al contenido
         </a>
+        {/* Se decide al compilar: en el entorno de pruebas se avisa en cada página. */}
+        {process.env.NEXT_PUBLIC_ENTORNO_PRUEBAS === "1" && (
+          <p
+            role="note"
+            className="etiqueta bg-tinta px-4 py-2 text-center text-carbon"
+            data-entorno-pruebas
+          >
+            Entorno de pruebas · Los pedidos no son reales
+          </p>
+        )}
         {children}
       </body>
     </html>

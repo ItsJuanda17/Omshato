@@ -1,8 +1,10 @@
+import { resolverDescuento } from "@omshato/contratos";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
 import { compararNombres } from "../../common/text/orden.js";
+import { DescuentosService } from "./descuentos.service.js";
 import { Marca } from "./entities/marca.entity.js";
 import { Reloj } from "./entities/reloj.entity.js";
 import { aRelojDto, aResumenDto } from "./reloj.dto.js";
@@ -13,6 +15,7 @@ export class CatalogoService {
   constructor(
     @InjectRepository(Reloj) private readonly relojes: Repository<Reloj>,
     @InjectRepository(Marca) private readonly marcas: Repository<Marca>,
+    private readonly descuentos: DescuentosService,
   ) {}
 
   /** Relojes visibles, del más reciente al más antiguo (REQ-CAT-3). */
@@ -22,7 +25,8 @@ export class CatalogoService {
       relations: { marca: true, imagenes: true },
       order: { fechaPublicacion: "DESC", id: "DESC" },
     });
-    return relojes.map(aResumenDto);
+    const vigentes = await this.descuentos.vigentes();
+    return relojes.map((reloj) => aResumenDto(reloj, resolverDescuento(vigentes, reloj)));
   }
 
   /** Marcas que tienen al menos un reloj visible, para el filtro (REQ-FIL-2). */
@@ -43,6 +47,6 @@ export class CatalogoService {
     if (!reloj) {
       throw new NotFoundException("No encontramos ese reloj.");
     }
-    return aRelojDto(reloj);
+    return aRelojDto(reloj, resolverDescuento(await this.descuentos.vigentes(), reloj));
   }
 }

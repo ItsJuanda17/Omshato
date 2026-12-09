@@ -32,7 +32,9 @@
     "preseed": "pnpm --filter @omshato/contratos build",
     "preadmin:crear": "pnpm --filter @omshato/contratos build",
     "demo:cargar": "node --env-file-if-exists=.env dist/database/demo/cargar-demo.js",
-    "predemo:cargar": "nest build"
+    "predemo:cargar": "nest build",
+    "stock:cargar": "node --env-file-if-exists=.env dist/database/stock/cargar-stock.js",
+    "prestock:cargar": "nest build"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.7",
@@ -45,6 +47,7 @@
     "@nestjs/typeorm": "^12.0.3",
     "@omshato/contratos": "workspace:*",
     "helmet": "^8.3.0",
+    "nodemailer": "^10.6.4",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -57,6 +60,7 @@
     "@nestjs/testing": "^12.6.0",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.2",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2008",

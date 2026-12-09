@@ -25,6 +25,7 @@
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm typecheck && pnpm format:check",
     "demo:cargar": "pnpm --filter @omshato/api demo:cargar",
+    "stock:cargar": "pnpm --filter @omshato/api stock:cargar",
     "postinstall": "pnpm --filter @omshato/contratos build"
   },
   "devDependencies": {

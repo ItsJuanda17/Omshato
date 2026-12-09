@@ -1,4 +1,9 @@
-import { type CambioEstado, puedeCambiar } from "@omshato/contratos";
+import {
+  type CambioEstado,
+  type EstadoPedido,
+  puedeCambiar,
+  type ResumenPedidos,
+} from "@omshato/contratos";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
@@ -23,6 +28,37 @@ export class PedidosAdminService {
       order: { fechaCreacion: "DESC", id: "DESC" },
     });
     return pedidos.map(aPedidoAdminDto);
+  }
+
+  /**
+   * Cuántos pedidos hay en cada estado y cuánto va del mes. El mes se cuenta en hora de
+   * Colombia (no en UTC): un pedido de las 8 p. m. del último día del mes sigue siendo de ese mes.
+   */
+  async resumen(): Promise<ResumenPedidos> {
+    const porEstado = Object.fromEntries(ESTADOS_PEDIDO.map((e) => [e.codigo, 0])) as Record<
+      EstadoPedido,
+      number
+    >;
+    const filas: { id_estado: number; total: number }[] = await this.pedidos.query(
+      "SELECT id_estado, count(*)::int AS total FROM pedido GROUP BY id_estado",
+    );
+    for (const { id_estado, total } of filas) {
+      porEstado[codigoDeEstado(id_estado)] = total;
+    }
+
+    const [mes]: { pedidos: number; valor: number }[] = await this.pedidos.query(
+      `SELECT count(*)::int AS pedidos, COALESCE(sum(precio_reloj), 0)::float8 AS valor
+         FROM pedido
+        WHERE id_estado <> $1
+          AND fecha_creacion >= date_trunc('month', now() AT TIME ZONE 'America/Bogota') AT TIME ZONE 'America/Bogota'`,
+      [idDeEstado("CANCELADO")],
+    );
+
+    return {
+      porEstado,
+      porAtender: porEstado.RECIBIDO + porEstado.POR_CONSEGUIR_CON_PROVEEDOR,
+      mes: { pedidos: mes.pedidos, valorCop: mes.valor },
+    };
   }
 
   /** El detalle con su historial y sus notas (REQ-GPE-3). */

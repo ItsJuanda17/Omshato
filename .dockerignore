@@ -1,0 +1,15 @@
+**/node_modules
+**/.next
+**/dist
+.git
+.github
+.claude
+**/.env*
+!**/.env.example
+**/.tmp
+**/*.tsbuildinfo
+apps/api/storage
+e2e/capturas
+docs/srs
+docs/diseno
+docs/architecture

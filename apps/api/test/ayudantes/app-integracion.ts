@@ -1,7 +1,7 @@
 import { PasswordHasher } from "@nestjs/authentication";
 import type { INestApplication } from "@nestjs/common";
 import { StorageDisk } from "@nestjs/storage";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModuleBuilder } from "@nestjs/testing";
 import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import request from "supertest";
@@ -35,16 +35,20 @@ export interface ContextoIntegracion {
  * La aplicación completa contra la base de pruebas recién reiniciada y una carpeta de fotos
  * vacía, con la misma configuración que producción y un hash de contraseñas barato.
  */
-export async function crearAppConBaseDeDatos(): Promise<ContextoIntegracion> {
+export async function crearAppConBaseDeDatos(
+  /** Para sustituir proveedores (por ejemplo el envío de correo) con dobles de prueba. */
+  personalizar: (constructor: TestingModuleBuilder) => TestingModuleBuilder = (c) => c,
+): Promise<ContextoIntegracion> {
   const bd = await crearBaseDePrueba();
   await rm(resolve(process.env.ALMACENAMIENTO_RUTA ?? "./.tmp/almacenamiento-pruebas"), {
     recursive: true,
     force: true,
   });
-  const modulo = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(PasswordHasher)
-    .useValue(hasher)
-    .compile();
+  const modulo = await personalizar(
+    Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PasswordHasher)
+      .useValue(hasher),
+  ).compile();
   const app: INestApplication<App> = modulo.createNestApplication();
   configurarApp(app);
   await app.init();

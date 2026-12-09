@@ -59,7 +59,9 @@ export async function abrirSesion(cookiesDelApi: string[]) {
 
   (await cookies()).set(COOKIE_SESION, token, {
     httpOnly: true,
-    sameSite: "lax",
+    // Solo se envía en navegación dentro del propio sitio: un enlace o formulario de otro sitio
+    // nunca lleva la sesión del panel (defensa extra contra CSRF).
+    sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: Number(maxAge) || DURACION_POR_DEFECTO_SEGUNDOS,

@@ -3,29 +3,43 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   KeyRoundIcon,
   LinkIcon,
   LogOutIcon,
   MenuIcon,
   PackageIcon,
+  TagIcon,
   WatchIcon,
   XIcon,
 } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
 import { cerrarSesion } from "@/lib/api/auth";
+import { obtenerResumenPedidos } from "@/lib/api/pedidos";
 import { cn } from "@/lib/utils";
 
 const secciones = [
   { href: "/admin/pedidos", etiqueta: "Pedidos", Icono: PackageIcon },
   { href: "/admin/relojes", etiqueta: "Relojes", Icono: WatchIcon },
+  { href: "/admin/descuentos", etiqueta: "Descuentos", Icono: TagIcon },
   { href: "/admin/enlaces", etiqueta: "Enlaces de contacto", Icono: LinkIcon },
   { href: "/admin/cuenta", etiqueta: "Mi cuenta", Icono: KeyRoundIcon },
 ];
 
+/** Cada minuto el menú pregunta cuántos pedidos esperan, para que llegue el aviso sin recargar. */
+const REVISAR_PEDIDOS_CADA_MS = 60_000;
+
 function Navegacion({ alNavegar }: { alNavegar?: () => void }) {
   const ruta = usePathname();
+  const resumen = useQuery({
+    queryKey: ["pedidos", "resumen"],
+    queryFn: () => obtenerResumenPedidos(),
+    refetchInterval: REVISAR_PEDIDOS_CADA_MS,
+    staleTime: REVISAR_PEDIDOS_CADA_MS / 2,
+  });
+  const porAtender = resumen.data?.porAtender ?? 0;
 
   return (
     <nav aria-label="Panel de administración">
@@ -47,6 +61,17 @@ function Navegacion({ alNavegar }: { alNavegar?: () => void }) {
               >
                 <Icono className="size-4" aria-hidden="true" />
                 {etiqueta}
+                {href === "/admin/pedidos" && porAtender > 0 && (
+                  <span
+                    data-contador-pedidos
+                    className="dato ml-auto min-w-6 bg-tinta px-2 py-0.5 text-center text-body-sm text-carbon"
+                  >
+                    {porAtender}
+                    <span className="sr-only">
+                      {porAtender === 1 ? " pedido por atender" : " pedidos por atender"}
+                    </span>
+                  </span>
+                )}
               </Link>
             </li>
           );

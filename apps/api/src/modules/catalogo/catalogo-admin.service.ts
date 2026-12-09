@@ -1,4 +1,4 @@
-import type { DatosReloj } from "@omshato/contratos";
+import { type DatosReloj, resolverDescuento } from "@omshato/contratos";
 import {
   ConflictException,
   Injectable,
@@ -11,6 +11,7 @@ import { EntityManager, Like, Repository } from "typeorm";
 import { compararNombres } from "../../common/text/orden.js";
 import { slugificar } from "../../common/text/slug.js";
 import { FotosService } from "../almacenamiento/fotos.service.js";
+import { DescuentosService } from "./descuentos.service.js";
 import { HistorialPrecio } from "./entities/historial-precio.entity.js";
 import { ImagenReloj } from "./entities/imagen-reloj.entity.js";
 import { Marca } from "./entities/marca.entity.js";
@@ -29,6 +30,7 @@ export class CatalogoAdminService {
     @InjectRepository(Reloj) private readonly relojes: Repository<Reloj>,
     @InjectRepository(Marca) private readonly marcas: Repository<Marca>,
     private readonly fotos: FotosService,
+    private readonly descuentos: DescuentosService,
   ) {}
 
   /** Todos los relojes, visibles y ocultos, del más reciente al más antiguo (REQ-ADM-11). */
@@ -38,8 +40,9 @@ export class CatalogoAdminService {
       order: { fechaPublicacion: "DESC", id: "DESC" },
     });
     const pedidos = await this.contarPedidos(relojes.map((reloj) => reloj.id));
+    const vigentes = await this.descuentos.vigentes();
     return relojes.map((reloj) => ({
-      ...aRelojDto(reloj),
+      ...aRelojDto(reloj, resolverDescuento(vigentes, reloj)),
       cantidadPedidos: pedidos.get(reloj.id) ?? 0,
     }));
   }
@@ -50,7 +53,8 @@ export class CatalogoAdminService {
       throw new NotFoundException("No encontramos ese reloj.");
     }
     const pedidos = await this.contarPedidos([id]);
-    return { ...aRelojDto(reloj), cantidadPedidos: pedidos.get(id) ?? 0 };
+    const descuento = resolverDescuento(await this.descuentos.vigentes(), reloj);
+    return { ...aRelojDto(reloj, descuento), cantidadPedidos: pedidos.get(id) ?? 0 };
   }
 
   /** Todas las marcas, para elegir una existente al crear un reloj (REQ-ADM-12). */

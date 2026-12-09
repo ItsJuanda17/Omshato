@@ -29,4 +29,28 @@ describe("esquemaEnv", () => {
   it("rechaza un NODE_ENV desconocido", () => {
     expect(esquemaEnv.safeParse({ ...base, NODE_ENV: "staging" }).success).toBe(false);
   });
+
+  it("en producción exige la clave secreta de Turnstile", () => {
+    const resultado = esquemaEnv.safeParse({ ...base, NODE_ENV: "production" });
+
+    expect(resultado.success).toBe(false);
+    expect(resultado.error?.issues[0].path).toEqual(["TURNSTILE_SECRET"]);
+    expect(
+      esquemaEnv.safeParse({ ...base, NODE_ENV: "production", TURNSTILE_SECRET: "x" }).success,
+    ).toBe(true);
+  });
+
+  it("fuera de producción Turnstile es opcional, y una variable vacía cuenta como ausente", () => {
+    expect(esquemaEnv.parse(base).TURNSTILE_SECRET).toBeUndefined();
+    expect(
+      esquemaEnv.parse({ ...base, TURNSTILE_SECRET: "", SMTP_URL: "" }).SMTP_URL,
+    ).toBeUndefined();
+  });
+
+  it("solo acepta una dirección smtp:// o smtps:// para el correo", () => {
+    expect(esquemaEnv.safeParse({ ...base, SMTP_URL: "smtps://u:p@correo.test:465" }).success).toBe(
+      true,
+    );
+    expect(esquemaEnv.safeParse({ ...base, SMTP_URL: "http://correo.test" }).success).toBe(false);
+  });
 });

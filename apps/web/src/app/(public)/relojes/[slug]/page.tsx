@@ -11,7 +11,7 @@ import { GaleriaReloj } from "@/components/relojes/galeria-reloj";
 import { InsigniaModo } from "@/components/relojes/insignia-modo";
 import { ListaEspecificaciones } from "@/components/relojes/lista-especificaciones";
 import { PlanoTecnico } from "@/components/relojes/plano-tecnico";
-import { Precio } from "@/components/relojes/precio";
+import { PrecioReloj } from "@/components/relojes/precio-reloj";
 import { buttonVariants } from "@/components/ui/button";
 import { obtenerReloj } from "@/lib/api/relojes";
 import { enlaceWhatsApp, mensajeConsultaReloj } from "@/lib/contacto/enlaces";
@@ -123,7 +123,7 @@ export default async function PaginaFicha({ params }: Props) {
                 {reloj.nombre}
               </h1>
               <p className="text-body-md text-tinta-2">{reloj.genero}</p>
-              <Precio valor={reloj.precioCop} className="block text-headline-lg text-tinta" />
+              <PrecioReloj reloj={reloj} className="text-headline-lg text-tinta" />
             </header>
 
             {reloj.modo === "BAJO_PEDIDO" && (

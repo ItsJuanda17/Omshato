@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlertIcon } from "lucide-react";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Campo } from "@/components/ui/campo";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { SelectNativo } from "@/components/ui/select-nativo";
+import { SelectorBusqueda } from "@/components/ui/selector-busqueda";
 import { Textarea } from "@/components/ui/textarea";
 import { crearPedido } from "@/lib/api/pedidos";
 import type { Ciudad, Departamento } from "@/lib/api/tipos";
@@ -50,13 +50,25 @@ export function FormularioPedido({ idReloj, departamentos, ciudades }: Props) {
       departamento: "",
       ciudad: "",
       direccion: "",
+      barrio: "",
+      informacionAdicional: "",
       aceptaPolitica: false,
     },
   });
 
   const campoTelefono = register("telefono");
   const departamento = useWatch({ control, name: "departamento" });
-  const ciudadesDelDepartamento = ciudades.filter((c) => String(c.idDepartamento) === departamento);
+  const opcionesDepartamento = useMemo(
+    () => departamentos.map((d) => ({ valor: String(d.id), etiqueta: d.nombre })),
+    [departamentos],
+  );
+  const opcionesCiudad = useMemo(
+    () =>
+      ciudades
+        .filter((c) => String(c.idDepartamento) === departamento)
+        .map((c) => ({ valor: String(c.id), etiqueta: c.nombre })),
+    [ciudades, departamento],
+  );
 
   async function enviar(datos: DatosFormularioPedido) {
     setErrorServidor(null);
@@ -67,6 +79,8 @@ export function FormularioPedido({ idReloj, departamentos, ciudades }: Props) {
         telefonoComprador: datos.telefono,
         idCiudad: Number(datos.ciudad),
         direccion: datos.direccion,
+        barrio: datos.barrio,
+        informacionAdicional: datos.informacionAdicional || null,
         aceptaPolitica: true,
         claveIdempotencia,
       });
@@ -159,57 +173,89 @@ export function FormularioPedido({ idReloj, departamentos, ciudades }: Props) {
         <div className="grid gap-6 sm:grid-cols-2">
           <Campo id="departamento" etiqueta="Departamento" error={errors.departamento?.message}>
             {(atributos) => (
-              <SelectNativo
-                {...atributos}
-                {...register("departamento", {
-                  onChange: () => setValue("ciudad", "", { shouldValidate: false }),
-                })}
-                autoComplete="address-level1"
-              >
-                <option value="">Elige un departamento</option>
-                {departamentos.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.nombre}
-                  </option>
-                ))}
-              </SelectNativo>
+              <Controller
+                control={control}
+                name="departamento"
+                render={({ field }) => (
+                  <SelectorBusqueda
+                    {...atributos}
+                    opciones={opcionesDepartamento}
+                    valor={field.value}
+                    alCambiar={(valor) => {
+                      field.onChange(valor);
+                      // Otro departamento deja sin efecto la ciudad que había.
+                      setValue("ciudad", "", { shouldValidate: false });
+                    }}
+                    alSalir={field.onBlur}
+                    placeholder="Escribe o elige un departamento"
+                    sinResultados="No hay ningún departamento con ese nombre."
+                  />
+                )}
+              />
             )}
           </Campo>
 
           <Campo id="ciudad" etiqueta="Ciudad o municipio" error={errors.ciudad?.message}>
             {(atributos) => (
-              <SelectNativo
+              <Controller
+                control={control}
+                name="ciudad"
+                render={({ field }) => (
+                  <SelectorBusqueda
+                    {...atributos}
+                    opciones={opcionesCiudad}
+                    valor={field.value}
+                    alCambiar={field.onChange}
+                    alSalir={field.onBlur}
+                    deshabilitado={!departamento}
+                    placeholder={
+                      departamento ? "Escribe o elige una ciudad" : "Primero elige un departamento"
+                    }
+                    sinResultados="No hay ninguna ciudad con ese nombre en este departamento."
+                  />
+                )}
+              />
+            )}
+          </Campo>
+        </div>
+
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Campo id="direccion" etiqueta="Dirección de entrega" error={errors.direccion?.message}>
+            {(atributos) => (
+              <Input
                 {...atributos}
-                {...register("ciudad")}
-                disabled={!departamento}
-                autoComplete="address-level2"
-              >
-                <option value="">
-                  {departamento ? "Elige una ciudad" : "Primero elige un departamento"}
-                </option>
-                {ciudadesDelDepartamento.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </SelectNativo>
+                {...register("direccion")}
+                autoComplete="address-line1"
+                placeholder="Cra 49A # 48-87"
+              />
+            )}
+          </Campo>
+
+          <Campo id="barrio" etiqueta="Barrio" error={errors.barrio?.message}>
+            {(atributos) => (
+              <Input
+                {...atributos}
+                {...register("barrio")}
+                autoComplete="address-level3"
+                placeholder="Ciudad Córdoba"
+              />
             )}
           </Campo>
         </div>
 
         <Campo
-          id="direccion"
-          etiqueta="Dirección de entrega"
-          error={errors.direccion?.message}
-          ayuda="Incluye barrio, torre, apartamento o indicaciones para encontrarte."
+          id="informacion-adicional"
+          etiqueta="Información adicional (opcional)"
+          error={errors.informacionAdicional?.message}
+          ayuda="Casa o apartamento, piso, color de la fachada o cualquier indicación para encontrarte."
         >
           {(atributos) => (
             <Textarea
               {...atributos}
-              {...register("direccion")}
-              autoComplete="street-address"
-              rows={3}
-              placeholder="Carrera 32 # 2 Sur - 45, apto 802"
+              {...register("informacionAdicional")}
+              autoComplete="address-line2"
+              rows={2}
+              placeholder="Casa, piso 03, de color blanco"
             />
           )}
         </Campo>

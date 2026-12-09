@@ -35,6 +35,8 @@ export function aPedidoDto(pedido: Pedido) {
     nombreComprador: pedido.nombreComprador,
     telefonoComprador: pedido.telefonoComprador,
     direccion: pedido.direccion,
+    barrio: pedido.barrio,
+    informacionAdicional: pedido.informacionAdicional,
     fechaAutorizacionDatos: pedido.fechaAutorizacionDatos,
     motivoCancelacion: pedido.motivoCancelacion,
     fechaCreacion: pedido.fechaCreacion,

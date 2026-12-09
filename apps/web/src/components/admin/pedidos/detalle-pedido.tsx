@@ -281,6 +281,10 @@ export function DetallePedido({ idPedido }: { idPedido: number }) {
                 {pedido.ciudad.nombre}, {pedido.departamento.nombre}
               </Dato>
               <Dato etiqueta="Dirección">{pedido.direccion}</Dato>
+              {pedido.barrio && <Dato etiqueta="Barrio">{pedido.barrio}</Dato>}
+              {pedido.informacionAdicional && (
+                <Dato etiqueta="Información adicional">{pedido.informacionAdicional}</Dato>
+              )}
               <Dato etiqueta="Autorizó el tratamiento de datos">
                 <span className="dato">{formatoFechaHora(pedido.fechaAutorizacionDatos)}</span>
               </Dato>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { identificador, opcionalANulo, textoBloque, textoLinea } from "./texto.js";
 import { MODOS_RELOJ } from "./tipos.js";
 
 /** Valores del género. El cliente aún no los define (TBD-5), así que son una propuesta. */
@@ -8,14 +9,34 @@ export const generosReloj = ["Hombre", "Mujer", "Unisex"] as const;
 /** Fotos máximas por reloj, para no llenar la ficha. */
 export const MAXIMO_FOTOS = 10;
 
-/** Un texto opcional: vacío o ausente se guarda como nulo. */
-const textoOpcional = (maximo: number, mensaje: string) =>
-  z
-    .string()
-    .trim()
-    .max(maximo, mensaje)
-    .nullish()
-    .transform((texto) => texto || null);
+/** Los textos del reloj, sanitizados y validados: el formulario del panel usa los mismos. */
+export const nombreReloj = textoLinea({
+  mensajeVacio: "Escribe el nombre del reloj.",
+  max: 150,
+  mensajeMax: "El nombre es demasiado largo. Usa máximo 150 caracteres.",
+});
+export const marcaNuevaReloj = textoLinea({
+  max: 80,
+  mensajeMax: "El nombre de la marca es demasiado largo.",
+});
+export const generoReloj = textoLinea({
+  mensajeVacio: "Elige un género.",
+  max: 20,
+  mensajeMax: "El género es demasiado largo.",
+});
+export const plazoEstimadoReloj = textoLinea({
+  max: 60,
+  mensajeMax: "El plazo es demasiado largo. Usa máximo 60 caracteres.",
+});
+export const garantiaReloj = textoLinea({
+  mensajeVacio: "Escribe la garantía del reloj.",
+  max: 150,
+  mensajeMax: "La garantía es demasiado larga. Usa máximo 150 caracteres.",
+});
+export const textoLargoReloj = textoBloque({
+  max: 2000,
+  mensajeMax: "El texto es demasiado largo. Usa máximo 2000 caracteres.",
+});
 
 /**
  * Clave de una foto subida al API: carpeta `relojes/` y un nombre sin puntos ni barras, para
@@ -28,14 +49,10 @@ export const claveFoto = z
 /** Lo que recibe el API para crear o editar un reloj. */
 export const esquemaDatosReloj = z
   .object({
-    nombre: z
-      .string()
-      .trim()
-      .min(1, "Escribe el nombre del reloj.")
-      .max(150, "El nombre es demasiado largo. Usa máximo 150 caracteres."),
-    idMarca: z.number().int().positive().nullish(),
-    marcaNueva: textoOpcional(80, "El nombre de la marca es demasiado largo."),
-    genero: z.string().trim().min(1, "Elige un género.").max(20),
+    nombre: nombreReloj,
+    idMarca: identificador.nullish(),
+    marcaNueva: opcionalANulo(marcaNuevaReloj),
+    genero: generoReloj,
     // REQ-ADM-3: solo un entero positivo. Cero, negativos y decimales se rechazan.
     precioCop: z
       .number("El precio debe ser un número.")
@@ -43,17 +60,10 @@ export const esquemaDatosReloj = z
       .positive("El precio debe ser mayor que cero."),
     modo: z.enum(MODOS_RELOJ),
     cantidad: z.number().int().min(0, "La cantidad no puede ser negativa.").nullish(),
-    plazoEstimado: textoOpcional(60, "El plazo es demasiado largo. Usa máximo 60 caracteres."),
-    garantia: z
-      .string()
-      .trim()
-      .min(1, "Escribe la garantía del reloj.")
-      .max(150, "La garantía es demasiado larga. Usa máximo 150 caracteres."),
-    detalleMecanica: textoOpcional(
-      2000,
-      "El texto es demasiado largo. Usa máximo 2000 caracteres.",
-    ),
-    descripcion: textoOpcional(2000, "El texto es demasiado largo. Usa máximo 2000 caracteres."),
+    plazoEstimado: opcionalANulo(plazoEstimadoReloj),
+    garantia: garantiaReloj,
+    detalleMecanica: opcionalANulo(textoLargoReloj),
+    descripcion: opcionalANulo(textoLargoReloj),
     visible: z.boolean(),
     // La primera es la principal; el orden de la lista es el de la galería.
     fotos: z
