@@ -1,5 +1,9 @@
 # Sitio de Omshato (Next.js). Se construye desde la RAÍZ del repositorio (necesita packages/contratos):
 # docker build -f apps/web/Dockerfile .
+#
+# Railway: en los ajustes del servicio el constructor debe ser Dockerfile con la ruta
+# apps/web/Dockerfile, y los comandos de build e inicio deben quedar vacíos. Railway no lee el
+# railway.json de una subcarpeta.
 FROM node:22-slim
 
 RUN corepack enable

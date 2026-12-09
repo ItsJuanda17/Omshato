@@ -1,5 +1,10 @@
 # API de Omshato. Se construye desde la RAÍZ del repositorio (necesita packages/contratos y
 # docs/stock): docker build -f apps/api/Dockerfile .
+#
+# Railway: en los ajustes del servicio el constructor debe ser Dockerfile con la ruta
+# apps/api/Dockerfile, y los comandos de build e inicio deben quedar vacíos. Railway no lee el
+# railway.json de una subcarpeta, y con Railpack el servicio arranca con `nest start`: sin
+# migraciones, y la base queda sin tablas.
 FROM node:22-slim
 
 RUN corepack enable
