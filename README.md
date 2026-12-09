@@ -114,6 +114,13 @@ El administrador fija un porcentaje (de 1 a 90, entero) en **Descuentos** del pa
 - **Cabeceras de seguridad (web).** `next.config.ts` manda una política de contenido (`frame-ancestors 'none'`, sin objetos ni formularios hacia fuera, scripts solo propios y de Turnstile), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` y `Cross-Origin-Opener-Policy`, y no anuncia `X-Powered-By`. La política permite scripts en línea (`'unsafe-inline'`) porque Next los usa para arrancar cada página y los nonces obligarían a renderizar todo el sitio en cada visita; lo demás de la política sigue restringiendo de dónde carga el navegador. La cookie de sesión del panel es `SameSite=Strict`.
 - **HTTPS.** El certificado lo maneja el hosting o el proxy delante de Next. Cuando `NEXT_PUBLIC_SITE_URL` empieza con `https://` (se lee **al compilar**: ponla antes de `pnpm build`), el sitio: redirige con 308 toda visita que llegue con `X-Forwarded-Proto: http` a esa misma dirección (el destino sale de la variable, no del `Host`, así no sirve de redirección abierta), manda `Strict-Transport-Security` por dos años y agrega `upgrade-insecure-requests` a la política. El proxy tiene que mandar `X-Forwarded-Proto`. Antes de publicar con HTTPS, confirma que el certificado funciona: HSTS hace que el navegador rechace volver a HTTP durante ese tiempo.
 
+## Entorno de pruebas (Railway)
+
+Cada app trae su `Dockerfile` y su `railway.json` (se construyen desde la raíz del repositorio). El API
+arranca solo la base: migraciones, datos base, primera cuenta y stock. El sitio puede ir detrás de un
+usuario y clave (`ACCESO_PRUEBAS`) y mostrar la cinta «Entorno de pruebas» (`NEXT_PUBLIC_ENTORNO_PRUEBAS`).
+Los pasos están en [docs/despliegue-railway.md](docs/despliegue-railway.md).
+
 ## Prueba de navegador
 
 `pnpm test:navegador` recorre el sitio y el panel como lo haría una persona: catálogo, pedido, inicio de sesión, bloqueo por intentos, lista de accesos recientes, cabeceras de seguridad, pedidos, relojes con foto real, enlaces, descuentos y cambio de contraseña. Necesita PostgreSQL arriba (`pnpm db:up`) y Chrome (o Edge; si está en otra ruta, define `CHROME_PATH`), con Node 22 o superior.

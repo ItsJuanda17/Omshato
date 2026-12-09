@@ -5,3 +5,6 @@ docs
 **/next-env.d.ts
 dist
 coverage
+
+# Archivos que genera una extensión del IDE (GitHub Copilot app modernization); no son del proyecto.
+.github/modernize
